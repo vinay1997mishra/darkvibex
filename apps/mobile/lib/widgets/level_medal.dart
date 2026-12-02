@@ -47,12 +47,14 @@ class LevelMedal extends StatefulWidget {
   /// livestar/topgifter/fanpower). Ignored for other series.
   final String? achievement;
 
+  // Medal SVGs load from the asset store (R2). Bundled medal SVGs were
+  // removed from the app (files stay in the repo).
   static String assetPath(MedalSeries series, int level) {
     final safeLevel = series == MedalSeries.vip
         ? level.clamp(1, 18).toInt()
         : level.clamp(1, 12).toInt();
     final prefix = series == MedalSeries.vip ? 'vip' : 'rocket';
-    return 'assets/medals/${prefix}_${safeLevel.toString().padLeft(2, '0')}.svg';
+    return '$kVipVisualR2PublicBaseUrl/medals/${prefix}_${safeLevel.toString().padLeft(2, '0')}.svg';
   }
 
   @override
@@ -176,7 +178,7 @@ class _LevelMedalState extends State<LevelMedal>
   }
 
   Widget _bundledVipSvg(String semanticLabel) {
-    return SvgPicture.asset(
+    return SvgPicture.network(
       LevelMedal.assetPath(MedalSeries.vip, widget.level),
       width: widget.size,
       height: widget.size,
@@ -198,7 +200,7 @@ class _LevelMedalState extends State<LevelMedal>
       semanticLabel: semanticLabel,
       errorBuilder: (_, __, ___) {
         if (level <= 12) {
-          return SvgPicture.asset(
+          return SvgPicture.network(
             LevelMedal.assetPath(MedalSeries.rocket, level),
             width: widget.size,
             height: widget.size,

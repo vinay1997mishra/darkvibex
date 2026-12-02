@@ -18,16 +18,18 @@ class JewelryRingPreview extends StatelessWidget {
   final double size;
   final ImageProvider<Object>? imageProvider;
 
-  String? get _builtinAsset => switch (styleId) {
-        'ring-heart' => 'assets/images/ring_heart.svg',
-        'ring-crystal' => 'assets/images/ring_crystal.svg',
-        'ring-royal' => 'assets/images/ring_royal.svg',
+  // Ring art loads from the asset store (R2) instead of the bundled SVG.
+  // Bundled ring art was removed from the app (files stay in the repo).
+  String? get _builtinAssetUrl => switch (styleId) {
+        'ring-heart' => '$kVipVisualR2PublicBaseUrl/store/ring_heart.svg',
+        'ring-crystal' => '$kVipVisualR2PublicBaseUrl/store/ring_crystal.svg',
+        'ring-royal' => '$kVipVisualR2PublicBaseUrl/store/ring_royal.svg',
         _ => null,
       };
 
   @override
   Widget build(BuildContext context) {
-    final asset = _builtinAsset;
+    final assetUrl = _builtinAssetUrl;
     return SizedBox.square(
       dimension: size,
       child: imageProvider != null
@@ -37,9 +39,9 @@ class JewelryRingPreview extends StatelessWidget {
               filterQuality: FilterQuality.high,
               gaplessPlayback: true,
             )
-          : asset != null
-              ? SvgPicture.asset(
-                  asset,
+          : assetUrl != null
+              ? SvgPicture.network(
+                  assetUrl,
                   fit: BoxFit.contain,
                 )
               : CustomPaint(
@@ -1358,7 +1360,10 @@ class EntranceNameplatePreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final parsed = (int.tryParse(styleId.split('-').last) ?? vipLevel).clamp(1, 18).toInt();
     final palette = _palettes[parsed - 1];
-    final asset = 'assets/vip18/entrance_vip_${parsed.toString().padLeft(2, "0")}.svg';
+    // VIP entrance art loads from the asset store (R2). Bundled vip18
+    // SVGs were removed from the app (files stay in the repo).
+    final asset =
+        '$kVipVisualR2PublicBaseUrl/vip18/entrance_vip_${parsed.toString().padLeft(2, "0")}.svg';
     if (compact) {
       return Container(
         width: double.infinity,
@@ -1375,7 +1380,7 @@ class EntranceNameplatePreview extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            SvgPicture.asset(asset, fit: BoxFit.fill),
+            SvgPicture.network(asset, fit: BoxFit.fill),
             Center(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 5),
@@ -1412,7 +1417,7 @@ class EntranceNameplatePreview extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            SvgPicture.asset(asset, fit: BoxFit.fill),
+            SvgPicture.network(asset, fit: BoxFit.fill),
             Row(
               children: [
                 Container(
@@ -1517,7 +1522,10 @@ class ProfileCardCosmeticPreview extends StatelessWidget {
     final profileLevel = styleId.startsWith('profile-vip-')
         ? (int.tryParse(styleId.substring('profile-vip-'.length)) ?? 1).clamp(1, 18)
         : 1;
-    final profileAsset = 'assets/vip18/profile_vip_${profileLevel.toString().padLeft(2, "0")}.svg';
+    // VIP profile art loads from the asset store (R2). Bundled vip18
+    // SVGs were removed from the app (files stay in the repo).
+    final profileAsset =
+        '$kVipVisualR2PublicBaseUrl/vip18/profile_vip_${profileLevel.toString().padLeft(2, "0")}.svg';
     return Container(
       margin: const EdgeInsets.all(4),
       padding: const EdgeInsets.all(9),
@@ -1539,7 +1547,7 @@ class ProfileCardCosmeticPreview extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          SvgPicture.asset(profileAsset, fit: BoxFit.fill),
+          SvgPicture.network(profileAsset, fit: BoxFit.fill),
           Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [

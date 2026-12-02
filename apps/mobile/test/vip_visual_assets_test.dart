@@ -166,18 +166,18 @@ void main() {
     expect(vipEntryEffectCircles[4]?.diameter, 0.240);
   });
 
-  test('VIP17 entry effect uses the new golden-phoenix bundled banner '
-      '(Mr. Wrong, 2026-11-24: complete the 3 models)', () {
-    // The bundled WebP replaces the R2 banner; the R2 URL still decides
-    // the level HAS an entry banner.
+  test('VIP17 entry effect uses the new golden-phoenix banner on R2 '
+      '(Mr. Wrong, 2026-11-24: complete the 3 models; moved from bundled '
+      'to R2 on 2026-12-03)', () {
+    // The golden-phoenix banner lives on R2 now; no level uses a bundled
+    // entry banner any more.
+    expect(vipEntryEffectLocalAssetForVipLevel(17), isNull);
     expect(
-      vipEntryEffectLocalAssetForVipLevel(17),
-      'assets/images/vip17_entry_new.webp',
+      vipEntryEffectUrlForVipLevel(17),
+      '$kVipVisualR2PublicBaseUrl/vip/vip17-entry.webp',
     );
-    expect(vipEntryEffectUrlForVipLevel(17), isNotNull);
-    // No other level has a bundled entry banner.
+    // No level has a bundled entry banner.
     for (var level = 1; level <= 18; level++) {
-      if (level == 17) continue;
       expect(vipEntryEffectLocalAssetForVipLevel(level), isNull);
     }
     // Circle re-measured from the new banner's golden ring inner opening

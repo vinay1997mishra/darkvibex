@@ -326,9 +326,13 @@ const Map<int, String> vipEntryEffectAnimals = <int, String>{
 };
 
 /// R2 key of the entry banner PNG per level.
+/// VIP17's new golden-phoenix banner lives on R2 as vip/vip17-entry.webp
+/// (moved from the bundled asset; the old entry-effects/vip17-entry.png
+/// on R2 is superseded).
 Map<int, String> get vipEntryEffectKeys => <int, String>{
       for (final MapEntry<int, String> entry in vipEntryEffectAnimals.entries)
         entry.key: 'entry-effects/vip${entry.key}-entry.png',
+      17: 'vip/vip17-entry.webp',
     };
 
 /// Direct R2 URL of the entry banner for [level], or null for out of range.
@@ -338,17 +342,14 @@ String? vipEntryEffectUrlForVipLevel(int level) {
   return '$kVipVisualR2PublicBaseUrl/$key';
 }
 
-/// Bundled Flutter asset that REPLACES the R2 entry banner for a level
-/// (Mr. Wrong, 2026-11-24: complete the 3 models). VIP17's phoenix banner
-/// is the new golden-phoenix entry effect, remade in the transparent
-/// entry-effect format (transparent bg + DP circle left, phoenix right).
-/// Levels not listed here keep their R2 banner.
-const Map<int, String> vipEntryEffectLocalAssets = <int, String>{
-  17: 'assets/images/vip17_entry_new.webp',
-};
+/// Bundled Flutter assets that REPLACE the R2 entry banner for a level.
+/// EMPTY now: every level loads its banner from R2. VIP17's phoenix banner
+/// moved to R2 (vip/vip17-entry.webp); the bundled file stays in the repo
+/// but is no longer in the app.
+const Map<int, String> vipEntryEffectLocalAssets = <int, String>{};
 
 /// Bundled entry banner asset for [level], or null when the level keeps
-/// its R2 banner.
+/// its R2 banner. Always null now (no level uses a bundled banner).
 String? vipEntryEffectLocalAssetForVipLevel(int level) =>
     vipEntryEffectLocalAssets[level];
 

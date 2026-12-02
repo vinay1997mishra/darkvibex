@@ -515,7 +515,15 @@ class _CosmeticsShopScreenState extends State<CosmeticsShopScreen> {
         ),
       );
     }
-    if ((kind == 'frame' || kind == 'bubble' || kind == 'vehicle') && assetImageKey.isNotEmpty) {
+    // Store items show their OWN art from the backend. Profile cards and
+    // entrances are included here so they never fall through to the VIP
+    // preview widgets below (Mr. Wrong: VIP items never show in the store).
+    if ((kind == 'frame' ||
+                kind == 'bubble' ||
+                kind == 'vehicle' ||
+                kind == 'profile_card' ||
+                kind == 'entry') &&
+            assetImageKey.isNotEmpty) {
       return SizedBox(
         height: 150,
         width: double.infinity,
@@ -578,30 +586,15 @@ class _CosmeticsShopScreenState extends State<CosmeticsShopScreen> {
         ),
       );
     }
-    if (kind == 'profile_card') {
-      return Padding(
-        padding: const EdgeInsets.all(6),
-        child: ProfileCardCosmeticPreview(
-          styleId: id,
-          displayName: widget.state.displayName,
-          publicId: widget.state.publicId,
-          vipLevel: widget.state.vipLevel,
-          avatar: widget.state.avatarKey?.isNotEmpty == true
-              ? NetworkImage(
-                  widget.state.backend.fileUrl(widget.state.avatarKey!),
-                  headers: widget.state.backend.fileHeaders,
-                )
-              : null,
-        ),
-      );
-    }
-    if (kind == 'entry') {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 12),
-        child: EntranceNameplatePreview(
-          styleId: id,
-          displayName: widget.state.displayName,
-          vipLevel: tier.clamp(1, 18),
+    // VIP items NEVER show in the store (Mr. Wrong). Profile cards and
+    // entrances with no own art show a generic icon instead of the VIP
+    // preview widgets that used to load VIP art here.
+    if (kind == 'profile_card' || kind == 'entry') {
+      return Center(
+        child: TinniGlowIcon(
+          icon: _kindIcon(kind),
+          size: 30,
+          boxSize: 66,
         ),
       );
     }

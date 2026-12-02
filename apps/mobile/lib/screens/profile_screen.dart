@@ -3473,7 +3473,10 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     final profileLevel = profileCardId != null && profileCardId.startsWith('profile-vip-')
         ? (int.tryParse(profileCardId.substring('profile-vip-'.length)) ?? 1).clamp(1, 18)
         : 1;
-    final profileAsset = 'assets/vip18/profile_vip_${profileLevel.toString().padLeft(2, "0")}.svg';
+    // VIP profile art loads from the asset store (R2). Bundled vip18 SVGs
+    // were removed from the app (files stay in the repo).
+    final profileAsset =
+        '$kVipVisualR2PublicBaseUrl/vip18/profile_vip_${profileLevel.toString().padLeft(2, "0")}.svg';
     final avatarKey = value['avatar_key']?.toString() ?? '';
     final cpRelation = cp;
     final cpActive =
@@ -3508,7 +3511,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         children: [
           if (hasProfileCard)
             Positioned.fill(
-              child: SvgPicture.asset(profileAsset, fit: BoxFit.cover),
+              child: SvgPicture.network(profileAsset, fit: BoxFit.cover),
             ),
           SafeArea(
             bottom: false,
