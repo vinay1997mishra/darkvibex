@@ -2,6 +2,121 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+/// Game remote (Vinay, 2026-12-03): the room's Game Center button used to
+/// be a piano keyboard — he asked for a remote-like icon instead. It looks
+/// like the 🎮 game controller: WHITE body, D-pad on the left, 4 action
+/// buttons on the right in the emoji's colours (yellow / red / green /
+/// blue). Tapping it still opens the game panel, exactly like the piano
+/// button did.
+class RoomGameRemoteLogo extends StatelessWidget {
+  const RoomGameRemoteLogo({super.key, required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      key: const Key('game-remote-logo'),
+      width: size,
+      height: size * 0.66,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(size * 0.16),
+          border: Border.all(
+            color: const Color(0xFF222222),
+            width: 1.2,
+          ),
+          boxShadow: const <BoxShadow>[
+            BoxShadow(
+              color: Color(0x55000000),
+              blurRadius: 8,
+              spreadRadius: 0.5,
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(size * 0.13),
+          child: CustomPaint(
+            painter: _GameRemotePainter(),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GameRemotePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    const dark = Color(0xFF222222);
+
+    // D-pad (left): a plus-shaped cross, dark on the white body.
+    final dpadCenter = Offset(w * 0.24, h * 0.5);
+    final dpadArm = w * 0.075;
+    final dpadThick = w * 0.055;
+    final dpadPaint = Paint()..color = dark;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: dpadCenter,
+          width: dpadArm * 2,
+          height: dpadThick,
+        ),
+        Radius.circular(dpadThick * 0.4),
+      ),
+      dpadPaint,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: dpadCenter,
+          width: dpadThick,
+          height: dpadArm * 2,
+        ),
+        Radius.circular(dpadThick * 0.4),
+      ),
+      dpadPaint,
+    );
+
+    // 4 action buttons (right): the 🎮 emoji's colours —
+    // top yellow, right red, bottom green, left blue.
+    final btnCenter = Offset(w * 0.74, h * 0.5);
+    final btnR = w * 0.062;
+    final btnGap = w * 0.085;
+    canvas.drawCircle(
+      Offset(btnCenter.dx, btnCenter.dy - btnGap),
+      btnR,
+      Paint()..color = const Color(0xFFFFC107),
+    );
+    canvas.drawCircle(
+      Offset(btnCenter.dx + btnGap, btnCenter.dy),
+      btnR,
+      Paint()..color = const Color(0xFFE53935),
+    );
+    canvas.drawCircle(
+      Offset(btnCenter.dx, btnCenter.dy + btnGap),
+      btnR,
+      Paint()..color = const Color(0xFF43A047),
+    );
+    canvas.drawCircle(
+      Offset(btnCenter.dx - btnGap, btnCenter.dy),
+      btnR,
+      Paint()..color = const Color(0xFF1E88E5),
+    );
+
+    // Centre: two tiny dots (start / select).
+    final dotPaint = Paint()..color = dark.withValues(alpha: 0.6);
+    canvas.drawCircle(Offset(w * 0.47, h * 0.42), w * 0.02, dotPaint);
+    canvas.drawCircle(Offset(w * 0.53, h * 0.58), w * 0.02, dotPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
 class RoomGameKeyboardLogo extends StatelessWidget {
   const RoomGameKeyboardLogo({super.key, required this.size});
 

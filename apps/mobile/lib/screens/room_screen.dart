@@ -10208,7 +10208,7 @@ class _RoomScreenState extends State<RoomScreen>
                     key: const Key('room-game-floating-button'),
                     radius: 26,
                     onTap: _openGames,
-                    child: const RoomGameKeyboardLogo(size: 54),
+                    child: const RoomGameRemoteLogo(size: 54),
                   ),
                 ),
               ],
