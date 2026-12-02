@@ -85,16 +85,16 @@ const List<String> kDirectR2AssetPrefixes = <String>[
 const Map<String, String> kStoreFrameR2Png = <String, String>{
   'frame_golden_crown': 'frame-royal-crown.png',
   'frame_pink_heart': 'frame-love-heart.png',
-  'frame_blue_butterfly': 'frame-ice-crystal.png',
+  'frame_blue_butterfly': 'frame-angel-wings.png',
   'frame_red_rose': 'frame-dark-rose.png',
   'frame_purple_star': 'frame-galaxy-star.png',
-  'frame_golden_flower': 'frame-nature-flower.png',
-  'frame_pink_blossom': 'frame-sakura-blossom.png',
-  'frame_blue_angel_crown': 'frame-angel-wings.png',
-  'frame_red_black_royal_wings': 'frame-dragon-flame.png',
+  'frame_golden_flower': 'frame-dragon-flame.png',
+  'frame_pink_blossom': 'frame-ice-crystal.png',
+  'frame_blue_angel_crown': 'frame-ocean-pearl.png',
+  'frame_red_black_royal_wings': 'frame-golden-dragon.png',
   'frame_purple_butterfly': 'frame-butterfly-dream.png',
-  'frame_royal_love': 'frame-love-heart.png',
-  'frame_green_nature': 'frame-emerald-dragon.png',
+  'frame_royal_love': 'frame-nature-flower.png',
+  'frame_emerald_dragon': 'frame-emerald-dragon.png',
 };
 
 /// Chat bubble styleIds whose PNG stills live on R2 under `store/png/`
