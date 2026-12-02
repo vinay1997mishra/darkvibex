@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../core/hidden_url.dart';
+
 class BackendApi {
   const BackendApi();
 
@@ -53,10 +55,18 @@ class BackendApi {
     <String, Object>{'id': 'galaxy-celebration', 'name': 'Galaxy Celebration', 'emoji': '🌌', 'coin_cost': 12000000, 'vip_level': 0, 'category': 'lucky'},
   ];
 
-  static const String origin = String.fromEnvironment(
+  // The backend address is stored in fragments (see hidden_url.dart)
+  // so it never appears as a readable URL anywhere in the app. It is
+  // assembled and decoded only at runtime. A build-time
+  // --dart-define DARKVIBEX_API_ORIGIN overrides it.
+  static const String _envOrigin = String.fromEnvironment(
     'DARKVIBEX_API_ORIGIN',
-    defaultValue: 'https://darkvibex-api.mishrajii7991.workers.dev',
+    defaultValue: '',
   );
+
+  static String get origin => _envOrigin.isNotEmpty
+      ? _envOrigin
+      : decodeHidden(kHiddenApiOriginFragments);
 
   bool get configured => origin.trim().isNotEmpty;
 

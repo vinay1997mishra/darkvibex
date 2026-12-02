@@ -103,20 +103,14 @@
 //   per-style _paintCinematicBackdrop(). The MP4 videos themselves
 //   also carry the animated anime scene.
 //
-// DIRECT R2 PLAYBACK (Vinay, 2026-11-18) — videos play DIRECTLY from
-//   Cloudflare R2, with NO Worker in the playback path:
+// DIRECT PLAYBACK — videos play DIRECTLY from the asset store,
+//   with NO backend in the playback path:
 //     video URL = r2PublicBaseUrl + '/' + animalVideoKeys[level]
 //     e.g. '<base>/vehicles/vip17-phoenix.mp4'
-//   The Worker (darkvibex-api) already has an R2 binding FILES ->
-//   bucket "darkvibex-files", but that binding is only for
-//   upload/storage. Playback must NOT go through a Worker URL:
-//   the room plays the MP4 straight from the R2 public URL with
-//   video_player (VideoPlayerController.networkUrl), served by the
-//   Cloudflare CDN with zero egress — fastest start on room entry.
-//   r2PublicBaseUrl below is already set to the bucket's public
-//   r2.dev URL (https://pub-0577c2bbe5f6499eb0dd9e44ec5cae8a.r2.dev),
-//   merged via PR #124. If the bucket later gets a custom domain,
-//   change that one constant and both the worker and Dart sides use it.
+//   Playback must NOT go through a backend URL: the room plays the
+//   MP4 straight from the asset store URL with video_player
+//   (VideoPlayerController.networkUrl) — fastest start on room entry.
+//   If the store later gets a custom domain, change that one constant.
 //   If it were ever '' again, animalVideoUrlForVipLevel() would
 //   return null and the CustomPaint fallback below is used.
 //
@@ -142,6 +136,8 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+
+import '../core/hidden_url.dart';
 
 // ---------------------------------------------------------------------------
 // 1. Style table — one entry per tier / VIP level.
@@ -353,14 +349,13 @@ const Map<int, String> animalVideoFiles = <int, String>{
 
 String? animalVideoFileForVipLevel(int level) => animalVideoFiles[level];
 
-/// DIRECT R2 PLAYBACK — public base URL of the "darkvibex-files"
-/// bucket. Set to the bucket's custom domain (recommended) or its
-/// public r2.dev URL, with NO trailing slash. Empty = not configured
-/// yet; keep it empty rather than inventing a domain.
-const String r2PublicBaseUrl = 'https://pub-0577c2bbe5f6499eb0dd9e44ec5cae8a.r2.dev';
+/// Direct playback — public base URL of the asset store. Stored in
+/// fragments (see hidden_url.dart) so the address never appears as
+/// readable text in the app. No trailing slash. Empty = not configured
+/// yet.
+String get r2PublicBaseUrl => decodeHidden(kHiddenAssetBaseFragments);
 
-/// R2 object key per VIP level — clean names uploaded by
-/// cloudflare-r2-upload.sh into bucket "darkvibex-files".
+/// Asset object key per VIP level.
 /// Mirrors vehicle_catalog.js (video_key per entry).
 const Map<int, String> animalVideoKeys = <int, String>{
   5: 'vehicles/vip5-deer.mp4',

@@ -1,1 +1,104 @@
-Ly8gSDUgcGFnZXMgKFZJUCwgU3RvcmUsIGdhbWVzLCB2b2ljZSkgbG9hZCBmcm9tIHRoZSBiYWNrZW5kIGluIGEgV2ViVmlldywKLy8gc28gdGhlIGFwcCBzdGF5cyBzbWFsbCBhbmQgY29udGVudCB1cGRhdGVzIHdpdGhvdXQgYSBuZXcgQVBLLgovLwovLyBUaGUgY29udGVudCBiYXNlIGlzIHN0b3JlZCBlbmNvZGVkIChub3QgYXMgYSByZWFkYWJsZSBVUkwpIHNvIHRoZQovLyBiYWNrZW5kIGFkZHJlc3MgbmV2ZXIgc2hvd3MgaW4gdGhlIGFwcCBjb2RlLgppbXBvcnQgJ2RhcnQ6Y29udmVydCc7CgppbXBvcnQgJ3BhY2thZ2U6bWF0ZXJpYWxfdWkvbWF0ZXJpYWxfdWkuZGFydCc7CmltcG9ydCAncGFja2FnZTp3ZWJ2aWV3X2ZsdXR0ZXIvd2Vidmlld19mbHV0dGVyLmRhcnQnOwoKLy8vIEg1IHBhZ2VzIHRoZSBhcHAgY2FuIG9wZW4uCmVudW0gSDVQYWdlIHsKICB2aXAsCiAgc3RvcmUsCiAgbHVkbywKICBnaXJsc1BhcnR5LAogIGdyZWVkeUdpcmwsCiAgdm9pY2UsCn0KCi8vLyBSZXNvbHZlcyBhbiBbSDVQYWdlXSB0byBpdHMgYmFja2VuZCBVUkwuCi8vLwovLy8gVGhlIGJhc2UgYWRkcmVzcyBpcyBrZXB0IGVuY29kZWQgc28gaXQgbmV2ZXIgYXBwZWFycyBhcyByZWFkYWJsZSB0ZXh0Ci8vLyBpbiB0aGUgYXBwLiBJdCBkZWNvZGVzIHRvIHRoZSBwdWJsaWMgY29udGVudCBiYXNlIGF0IHJ1bnRpbWUuCmNsYXNzIEg1VXJscyB7CiAgY29uc3QgSDVVcmxzLl8oKTsKCiAgLy8gQmFzZTY0IG9mIHRoZSBwdWJsaWMgY29udGVudCBiYXNlIChubyB0cmFpbGluZyBzbGFzaCkuIERlY29kZWQgb25seQogIC8vIGF0IHJ1bnRpbWU7IG5ldmVyIHdyaXR0ZW4gb3V0IGFzIGEgcGxhaW4gVVJMIGFueXdoZXJlIGluIHRoZSBhcHAuCiAgc3RhdGljIGNvbnN0IFN0cmluZyBfZW5jb2RlZEJhc2UgPQogICAgICAnYUhSMGNITTZMeTl3ZFdJdE1EVTNOMk15WW1KbE5XWTJORGs1WldJd1pHUTVaVFEwWldNMVkyRmxPR0V1Y2pJdVpHVjInOwoKICBzdGF0aWMgU3RyaW5nIGdldCBiYXNlID0+IHV0ZjguZGVjb2RlKGJhc2U2NERlY29kZShfZW5jb2RlZEJhc2UpKTsKCiAgc3RhdGljIFN0cmluZyB1cmxGb3IoSDVQYWdlIHBhZ2UpIHsKICAgIGZpbmFsIFN0cmluZyBiID0gYmFzZTsKICAgIHJldHVybiBzd2l0Y2ggKHBhZ2UpIHsKICAgICAgSDVQYWdlLnZpcCA9PiAnJGIvdmlwL3ZpcC5odG1sJywKICAgICAgSDVQYWdlLnN0b3JlID0+ICckYi9zdG9yZS9zdG9yZS5odG1sJywKICAgICAgSDVQYWdlLmx1ZG8gPT4gJyRiL2x1ZG8uaHRtbCcsCiAgICAgIEg1UGFnZS5naXJsc1BhcnR5ID0+ICckYi9naXJscy1wYXJ0eS5odG1sJywKICAgICAgSDVQYWdlLmdyZWVkeUdpcmwgPT4gJyRiL2dyZWVkeS1naXJsLmh0bWwnLAogICAgICBINVBhZ2Uudm9pY2UgPT4gJyRiL2VuZ2luZS9yb29tLmh0bWwnLAogICAgfTsKICB9CgogIHN0YXRpYyBTdHJpbmcgdGl0bGVGb3IoSDVQYWdlIHBhZ2UpIHsKICAgIHJldHVybiBzd2l0Y2ggKHBhZ2UpIHsKICAgICAgSDVQYWdlLnZpcCA9PiAnVklQJywKICAgICAgSDVQYWdlLnN0b3JlID0+ICdTdG9yZScsCiAgICAgIEg1UGFnZS5sdWRvID0+ICdMdWRvJywKICAgICAgSDVQYWdlLmdpcmxzUGFydHkgPT4gJ0dpcmxzIFBhcnR5JywKICAgICAgSDVQYWdlLmdyZWVkeUdpcmwgPT4gJ0dyZWVkeSBHaXJsJywKICAgICAgSDVQYWdlLnZvaWNlID0+ICdWb2ljZSBSb29tJywKICAgIH07CiAgfQp9CgovLy8gQSBmdWxsLXNjcmVlbiBXZWJWaWV3IHRoYXQgb3BlbnMgb25lIEg1IHBhZ2UuCi8vLwovLy8gSWYgdGhlIHBhZ2UgZmFpbHMgdG8gbG9hZCwgW29uTG9hZEVycm9yXSBmaXJlcyBzbyB0aGUgY2FsbGVyIGNhbiBmYWxsCi8vLyBiYWNrIHRvIHRoZSBuYXRpdmUgc2NyZWVuICh0aGUgYnVuZGxlZCBhcHAgdmVyc2lvbiBpcyBrZXB0IGFzIGJhY2t1cCkuCmNsYXNzIEg1V2ViVmlld1NjcmVlbiBleHRlbmRzIFN0YXRlZnVsV2lkZ2V0IHsKICBjb25zdCBINVdlYlZpZXdTY3JlZW4oewogICAgc3VwZXIua2V5LAogICAgcmVxdWlyZWQgdGhpcy5wYWdlLAogICAgdGhpcy5vbkxvYWRFcnJvciwKICB9KTsKCiAgZmluYWwgSDVQYWdlIHBhZ2U7CiAgZmluYWwgVm9pZENhbGxiYWNrPyBvbkxvYWRFcnJvcjsKCiAgQG92ZXJyaWRlCiAgU3RhdGU8SDVXZWJWaWV3U2NyZWVuPiBjcmVhdGVTdGF0ZSgpID0+IF9INVdlYlZpZXdTY3JlZW5TdGF0ZSgpOwp9CgpjbGFzcyBfSDVXZWJWaWV3U2NyZWVuU3RhdGUgZXh0ZW5kcyBTdGF0ZTxINVdlYlZpZXdTY3JlZW4+IHsKICBsYXRlIGZpbmFsIFdlYlZpZXdDb250cm9sbGVyIF9jb250cm9sbGVyOwogIGJvb2wgX2ZhaWxlZCA9IGZhbHNlOwoKICBAb3ZlcnJpZGUKICB2b2lkIGluaXRTdGF0ZSgpIHsKICAgIHN1cGVyLmluaXRTdGF0ZSgpOwogICAgX2NvbnRyb2xsZXIgPSBXZWJWaWV3Q29udHJvbGxlcigpCiAgICAgIC4uc2V0SmF2YVNjcmlwdE1vZGUoSmF2YVNjcmlwdE1vZGUudW5yZXN0cmljdGVkKQogICAgICAuLnNldEJhY2tncm91bmRDb2xvcihDb2xvcnMudHJhbnNwYXJlbnQpCiAgICAgIC4uc2V0TmF2aWdhdGlvbkRlbGVnYXRlKAogICAgICAgIE5hdmlnYXRpb25EZWxlZ2F0ZSgKICAgICAgICAgIG9uV2ViUmVzb3VyY2VFcnJvcjogKFdlYlJlc291cmNlRXJyb3IgZXJyb3IpIHsKICAgICAgICAgICAgaWYgKCFfZmFpbGVkKSB7CiAgICAgICAgICAgICAgX2ZhaWxlZCA9IHRydWU7CiAgICAgICAgICAgICAgd2lkZ2V0Lm9uTG9hZEVycm9yPy5jYWxsKCk7CiAgICAgICAgICAgIH0KICAgICAgICAgIH0sCiAgICAgICAgKSwKICAgICAgKQogICAgICAuLmxvYWRSZXF1ZXN0KFVyaS5wYXJzZShINVVybHMudXJsRm9yKHdpZGdldC5wYWdlKSkpOwogIH0KCiAgQG92ZXJyaWRlCiAgV2lkZ2V0IGJ1aWxkKEJ1aWxkQ29udGV4dCBjb250ZXh0KSB7CiAgICByZXR1cm4gU2NhZmZvbGQoCiAgICAgIGFwcEJhcjogQXBwQmFyKAogICAgICAgIHRpdGxlOiBUZXh0KEg1VXJscy50aXRsZUZvcih3aWRnZXQucGFnZSkpLAogICAgICApLAogICAgICBib2R5OiBXZWJWaWV3V2lkZ2V0KGNvbnRyb2xsZXI6IF9jb250cm9sbGVyKSwKICAgICk7CiAgfQp9Cg==
+// H5 pages (VIP, Store, games, voice) load from the backend in a WebView,
+// so the app stays small and content updates without a new APK.
+//
+// The content base is stored in fragments (see hidden_url.dart), Saaky-
+// style, so the backend address never shows in the app code.
+import 'package:material_ui/material_ui.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+
+import '../core/hidden_url.dart';
+
+/// H5 pages the app can open.
+enum H5Page {
+  vip,
+  store,
+  ludo,
+  girlsParty,
+  greedyGirl,
+  voice,
+}
+
+/// Resolves an [H5Page] to its backend URL.
+///
+/// The base address is kept encoded so it never appears as readable text
+/// in the app. It decodes to the public content base at runtime.
+class H5Urls {
+  const H5Urls._();
+
+  static String get base => decodeHidden(kHiddenAssetBaseFragments);
+
+  static String urlFor(H5Page page) {
+    final String b = base;
+    return switch (page) {
+      H5Page.vip => '$b/vip/vip.html',
+      H5Page.store => '$b/store/store.html',
+      H5Page.ludo => '$b/ludo.html',
+      H5Page.girlsParty => '$b/girls-party.html',
+      H5Page.greedyGirl => '$b/greedy-girl.html',
+      H5Page.voice => '$b/engine/room.html',
+    };
+  }
+
+  static String titleFor(H5Page page) {
+    return switch (page) {
+      H5Page.vip => 'VIP',
+      H5Page.store => 'Store',
+      H5Page.ludo => 'Ludo',
+      H5Page.girlsParty => 'Girls Party',
+      H5Page.greedyGirl => 'Greedy Girl',
+      H5Page.voice => 'Voice Room',
+    };
+  }
+}
+
+/// A full-screen WebView that opens one H5 page.
+///
+/// If the page fails to load, [onLoadError] fires so the caller can fall
+/// back to the native screen (the bundled app version is kept as backup).
+class H5WebViewScreen extends StatefulWidget {
+  const H5WebViewScreen({
+    super.key,
+    required this.page,
+    this.onLoadError,
+  });
+
+  final H5Page page;
+  final VoidCallback? onLoadError;
+
+  @override
+  State<H5WebViewScreen> createState() => _H5WebViewScreenState();
+}
+
+class _H5WebViewScreenState extends State<H5WebViewScreen> {
+  late final WebViewController _controller;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(Colors.transparent)
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onWebResourceError: (WebResourceError error) {
+            if (!_failed) {
+              _failed = true;
+              widget.onLoadError?.call();
+            }
+          },
+        ),
+      )
+      ..loadRequest(Uri.parse(H5Urls.urlFor(widget.page)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(H5Urls.titleFor(widget.page)),
+      ),
+      body: WebViewWidget(controller: _controller),
+    );
+  }
+}

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app/app_state.dart';
+import '../h5/h5_page.dart';
 import '../i18n/darkvibex_localization.dart';
 import '../utils/public_user_id.dart';
 import '../ui/tinni_style.dart';
@@ -550,7 +551,7 @@ class _PropsScreenState extends State<PropsScreen> {
                   .push(
                     MaterialPageRoute<void>(
                       builder: (_) =>
-                          CosmeticsShopScreen(state: widget.state),
+                          const H5WebViewScreen(page: H5Page.store),
                     ),
                   )
                   .then((_) => _load()),

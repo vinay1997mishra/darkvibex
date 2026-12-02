@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../app/app_state.dart';
+import '../h5/h5_page.dart';
 import '../i18n/darkvibex_localization.dart';
 import '../vip/vip_policy.dart';
 import 'vip_section_screen.dart';
@@ -736,16 +737,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute<void>(
-                        builder: (_) => VipSectionScreen(
-                          currentLevel: state.vipLevel
-                              .clamp(0, VipPolicy.maxLevel)
-                              .toInt(),
-                          active: state.vipActiveUntil == null ||
-                              state.vipActiveUntil!
-                                  .isAfter(DateTime.now()),
-                          vipExpBalance: state.vipExpBalance.toInt(),
-                          monthlyPoints: state.vipExpBalance.toInt(),
-                        ),
+                        builder: (_) =>
+                            const H5WebViewScreen(page: H5Page.vip),
                       ),
                     ),
                   ),
@@ -1075,7 +1068,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         }
         if (icon == Icons.shopping_bag_rounded) {
           await Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => CosmeticsShopScreen(state: state),
+            builder: (_) => const H5WebViewScreen(page: H5Page.store),
           ));
           return;
         }
@@ -3199,10 +3192,8 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       onTap: isSelf
           ? () => Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
-                  builder: (_) => CosmeticsShopScreen(
-                    state: widget.state,
-                    initialKind: 'ring',
-                  ),
+                  builder: (_) =>
+                      const H5WebViewScreen(page: H5Page.store),
                 ),
               )
           : null,

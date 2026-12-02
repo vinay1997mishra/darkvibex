@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app/app_state.dart';
+import '../h5/h5_page.dart';
 import '../ui/tinni_style.dart';
 import 'fruit_party_screen.dart';
 import 'greedy_girl_screen.dart';
@@ -40,20 +41,10 @@ class _GamesScreenState extends State<GamesScreen> {
     required int playerCount,
     String? colorPair,
   }) async {
-    final roomId = widget.roomId?.trim() ?? '';
     await Navigator.push<void>(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => LudoScreen(
-          state: widget.state,
-          roomId: roomId,
-          playerCount: playerCount,
-          colorPair: colorPair,
-          roomOwnerUserId: widget.roomOwnerUserId,
-          onToggleMic: widget.onToggleMic,
-          micOn: widget.micOn,
-          hasMicSeat: widget.hasMicSeat,
-        ),
+        builder: (_) => const H5WebViewScreen(page: H5Page.ludo),
       ),
     );
   }

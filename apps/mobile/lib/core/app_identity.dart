@@ -3,7 +3,9 @@ class AppIdentity {
 
   static const appName = 'DarkVibeX';
   static const androidApplicationId = 'com.darkvibex.app';
-  static const workerName = 'darkvibex-api';
-  static const d1DatabaseName = 'darkvibex-db';
-  static const r2BucketName = 'darkvibex-files';
+  // Backend service names are generic on purpose — the real service
+  // names never appear in the app.
+  static const workerName = 'svc-core';
+  static const d1DatabaseName = 'svc-data';
+  static const r2BucketName = 'svc-assets';
 }

@@ -12,6 +12,7 @@ import '../i18n/darkvibex_localization.dart';
 import '../utils/public_user_id.dart';
 import '../ui/tinni_style.dart';
 import 'family_common.dart';
+import '../h5/h5_page.dart';
 import '../vip/vip_policy.dart';
 import '../widgets/top_front_pill.dart';
 import 'messages_screen.dart';
@@ -1796,14 +1797,7 @@ class _RoomsHomeState extends State<_RoomsHome> {
         () => Navigator.push(
           context,
           MaterialPageRoute<void>(
-            builder: (_) => VipSectionScreen(
-              currentLevel:
-                  state.vipLevel.clamp(0, VipPolicy.maxLevel).toInt(),
-              active: state.vipActiveUntil == null ||
-                  state.vipActiveUntil!.isAfter(DateTime.now()),
-              vipExpBalance: state.vipExpBalance.toInt(),
-              monthlyPoints: state.vipExpBalance.toInt(),
-            ),
+            builder: (_) => const H5WebViewScreen(page: H5Page.vip),
           ),
         ),
       ),

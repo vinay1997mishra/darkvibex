@@ -14,6 +14,7 @@ import 'package:video_player/video_player.dart' as gift_video;
 import '../utils/public_user_id.dart';
 import '../utils/room_kick_tracker.dart';
 import '../app/app_state.dart';
+import '../h5/h5_page.dart';
 import '../background/room_foreground_service.dart';
 import '../background/room_permission_bridge.dart';
 import '../infra/backend_api.dart';
@@ -5618,9 +5619,19 @@ class _RoomScreenState extends State<RoomScreen>
         ),
       );
     } else if (selection == 'fruit-party') {
-      await showFruitParty(context, widget.state);
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => const H5WebViewScreen(page: H5Page.girlsParty),
+        ),
+      );
     } else if (selection == 'greedy-girl') {
-      await showGreedyGirl(context, widget.state);
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => const H5WebViewScreen(page: H5Page.greedyGirl),
+        ),
+      );
     }
   }
 
