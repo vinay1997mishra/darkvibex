@@ -14,9 +14,9 @@ import 'package:material_ui/material_ui.dart';
 /// - Restyles each of the 8 existing bubbles by VIP tier, keeping its name,
 ///   motif, minimum VIP level and duration. Nothing here re-gates a bubble.
 /// - The restyle applies to the painted fallback, the animated edge effect
-///   and the new VIP badge. It does NOT replace the PNG artwork in
-///   `bubble_artwork_data.dart`; when built-in artwork is present the app
-///   still shows it, exactly as `StretchableCosmeticBubble` does today.
+///   and the new VIP badge. It does NOT replace the PNG artwork loaded from
+///   the asset store (R2, `store/png/`); when that artwork is present the
+///   app still shows it, exactly as `StretchableCosmeticBubble` does today.
 /// - The bubble shows the message text ONLY. The sender's name, medals and
 ///   VIP tag stay OUTSIDE the bubble (in the sender header above it). The
 ///   VIP badge pill on the bubble's top edge is part of the VIP bubble

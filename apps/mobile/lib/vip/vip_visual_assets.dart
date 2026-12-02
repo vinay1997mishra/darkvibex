@@ -74,7 +74,45 @@ const List<String> kDirectR2AssetPrefixes = <String>[
   'seat-emotes/panda/vap/',
   'seat-emotes/panda/thumbs/',
   'greedy-girl/',
+  'store/png/',
+  'store/svga/',
 ];
+
+/// Store frame art lives on R2 as PNG stills under `store/png/` (the H5
+/// store serves the same designs as SVGA under `store/svga/`). Bundled
+/// store art was removed; this maps each old bundled frame styleId to its
+/// replacement design file on R2.
+const Map<String, String> kStoreFrameR2Png = <String, String>{
+  'frame_golden_crown': 'frame-royal-crown.png',
+  'frame_pink_heart': 'frame-love-heart.png',
+  'frame_blue_butterfly': 'frame-ice-crystal.png',
+  'frame_red_rose': 'frame-dark-rose.png',
+  'frame_purple_star': 'frame-galaxy-star.png',
+  'frame_golden_flower': 'frame-nature-flower.png',
+  'frame_pink_blossom': 'frame-sakura-blossom.png',
+  'frame_blue_angel_crown': 'frame-angel-wings.png',
+  'frame_red_black_royal_wings': 'frame-dragon-flame.png',
+  'frame_purple_butterfly': 'frame-butterfly-dream.png',
+  'frame_royal_love': 'frame-love-heart.png',
+  'frame_green_nature': 'frame-emerald-dragon.png',
+};
+
+/// Chat bubble styleIds whose PNG stills live on R2 under `store/png/`
+/// (file stem == styleId, e.g. `bubble-gold.png`).
+const Set<String> kStoreBubbleStyleIds = <String>{
+  'bubble-dragon',
+  'bubble-dream',
+  'bubble-gold',
+  'bubble-heart',
+  'bubble-ice',
+  'bubble-king',
+  'bubble-nature',
+  'bubble-sakura',
+};
+
+/// Full R2 URL of a store PNG still (frame or bubble) by file name.
+String storePngUrl(String fileName) =>
+    '$kVipVisualR2PublicBaseUrl/store/png/$fileName';
 
 /// True when [key] is a direct-R2 asset key (never send it to /api/files).
 bool isDirectR2AssetKey(String key) {

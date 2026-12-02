@@ -1,10 +1,9 @@
-import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-import 'bubble_artwork_data.dart';
+import '../vip/vip_visual_assets.dart';
 import 'transparent_artwork_image.dart';
 
 class JewelryRingPreview extends StatelessWidget {
@@ -344,10 +343,10 @@ class BubbleChatText extends StatelessWidget {
       );
 }
 
-final Map<String, MemoryImage> _bubbleArtworkCache =
-    <String, MemoryImage>{};
-final Map<String, MemoryImage> _bubbleChatArtworkCache =
-    <String, MemoryImage>{};
+// Bubble art loads from the asset store (R2) instead of the bundled base64
+// data (removed). The H5 store serves these same designs as SVGA; the PNG
+// stills live under store/png/ on R2 (see kStoreBubbleStyleIds in
+// vip_visual_assets.dart). The styleId is the R2 file stem.
 
 // The final bubble art is 740-755 px wide. A raw 1.0 image scale makes the
 // fixed left/right nine-slice caps hundreds of logical pixels wide, so Flutter
@@ -355,24 +354,16 @@ final Map<String, MemoryImage> _bubbleChatArtworkCache =
 // pixels to the intended chat density while Store previews keep scale 1.0.
 const double _bubbleChatImageScale = 5.5;
 
-MemoryImage? _bubbleArtwork(String styleId) {
-  final encoded = kBubbleArtworkBase64[styleId];
-  if (encoded == null || encoded.isEmpty) return null;
-  return _bubbleArtworkCache.putIfAbsent(
-    styleId,
-    () => MemoryImage(base64Decode(encoded)),
-  );
+ImageProvider? _bubbleArtwork(String styleId) {
+  if (!kStoreBubbleStyleIds.contains(styleId)) return null;
+  return NetworkImage(storePngUrl('$styleId.png'));
 }
 
-MemoryImage? _bubbleChatArtwork(String styleId) {
-  final encoded = kBubbleArtworkBase64[styleId];
-  if (encoded == null || encoded.isEmpty) return null;
-  return _bubbleChatArtworkCache.putIfAbsent(
-    styleId,
-    () => MemoryImage(
-      base64Decode(encoded),
-      scale: _bubbleChatImageScale,
-    ),
+ImageProvider? _bubbleChatArtwork(String styleId) {
+  if (!kStoreBubbleStyleIds.contains(styleId)) return null;
+  return NetworkImage(
+    storePngUrl('$styleId.png'),
+    scale: _bubbleChatImageScale,
   );
 }
 

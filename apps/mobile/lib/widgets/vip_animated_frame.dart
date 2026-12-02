@@ -1,9 +1,8 @@
-import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'frame_artwork_data.dart';
+import '../vip/vip_visual_assets.dart';
 import 'transparent_artwork_image.dart';
 import 'vip_frame_alpha_video.dart';
 
@@ -17,17 +16,16 @@ const Map<String, String> _rocketFrameStyleAliases = <String, String>{
 String? _visualFrameStyleId(String? styleId) =>
     _rocketFrameStyleAliases[styleId] ?? styleId;
 
-final Map<String, MemoryImage> _frameArtworkCache = <String, MemoryImage>{};
-
-MemoryImage? _frameArtwork(String? styleId) {
+/// Store frame art loads from the asset store (R2) instead of the bundled
+/// base64 data (removed). The H5 store serves these same designs as SVGA;
+/// the PNG stills live under store/png/ on R2 (see kStoreFrameR2Png in
+/// vip_visual_assets.dart).
+ImageProvider? _frameArtwork(String? styleId) {
   final visualStyleId = _visualFrameStyleId(styleId);
   if (visualStyleId == null || visualStyleId.isEmpty) return null;
-  final encoded = kFrameArtworkBase64[visualStyleId];
-  if (encoded == null || encoded.isEmpty) return null;
-  return _frameArtworkCache.putIfAbsent(
-    visualStyleId,
-    () => MemoryImage(base64Decode(encoded)),
-  );
+  final png = kStoreFrameR2Png[visualStyleId];
+  if (png == null || png.isEmpty) return null;
+  return NetworkImage(storePngUrl(png));
 }
 
 const Set<String> _freeAnimatedFrameIds = <String>{

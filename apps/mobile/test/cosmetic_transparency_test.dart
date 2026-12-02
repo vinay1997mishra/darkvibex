@@ -1,15 +1,22 @@
-import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:darkvibex/widgets/bubble_artwork_data.dart';
-import 'package:darkvibex/widgets/frame_artwork_data.dart';
+import 'package:darkvibex/vip/vip_visual_assets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+// Store frame/bubble art used to be bundled base64; it now loads from the
+// asset store (R2) as PNG stills under store/png/. This test fetches each
+// still over HTTP and verifies it has transparent pixels at all four outside
+// corners, so the avatar/DP shows through the frame and the bubble edges
+// stay clean.
 Future<void> _expectTransparentCorners(
   String id,
-  String encoded,
+  List<int> bytes,
 ) async {
-  final codec = await ui.instantiateImageCodec(base64Decode(encoded));
+  final codec = await ui.instantiateImageCodec(
+    Uint8List.fromList(bytes),
+  );
   try {
     final decoded = await codec.getNextFrame();
     final image = decoded.image;
@@ -42,23 +49,45 @@ Future<void> _expectTransparentCorners(
   }
 }
 
+Future<List<int>> _fetchPng(String url) async {
+  final client = HttpClient();
+  try {
+    final request = await client.getUrl(Uri.parse(url));
+    final response = await request.close();
+    expect(
+      response.statusCode,
+      HttpStatus.ok,
+      reason: '$url must load (HTTP ${response.statusCode})',
+    );
+    final bytes = <int>[];
+    await for (final chunk in response) {
+      bytes.addAll(chunk);
+    }
+    expect(bytes, isNotEmpty, reason: '$url must not be empty');
+    return bytes;
+  } finally {
+    client.close();
+  }
+}
+
 void main() {
-  test('every embedded bitmap frame has transparent outer corners',
+  test('every store frame PNG on R2 has transparent outer corners',
       () async {
-    expect(kFrameArtworkBase64, isNotEmpty);
-    for (final entry in kFrameArtworkBase64.entries) {
-      await _expectTransparentCorners(
-        entry.key,
-        entry.value,
-      );
+    expect(kStoreFrameR2Png, isNotEmpty);
+    for (final entry in kStoreFrameR2Png.entries) {
+      final url = storePngUrl(entry.value);
+      final bytes = await _fetchPng(url);
+      await _expectTransparentCorners(entry.key, bytes);
     }
   });
 
-  test('all eight built-in chat bubbles have transparent outside corners',
+  test('all eight chat bubble PNGs on R2 have transparent outside corners',
       () async {
-    expect(kBubbleArtworkBase64.length, 8);
-    for (final entry in kBubbleArtworkBase64.entries) {
-      await _expectTransparentCorners(entry.key, entry.value);
+    expect(kStoreBubbleStyleIds.length, 8);
+    for (final styleId in kStoreBubbleStyleIds) {
+      final url = storePngUrl('$styleId.png');
+      final bytes = await _fetchPng(url);
+      await _expectTransparentCorners(styleId, bytes);
     }
   });
 }
