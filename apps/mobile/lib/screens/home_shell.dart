@@ -20,7 +20,6 @@ import 'mine_social_screens.dart';
 import 'top_families_screen.dart';
 import 'profile_screen.dart';
 import 'ranking_screen.dart';
-import 'vip_section_screen.dart';
 import 'room_screen.dart';
 import 'weekly_sign_in_dialog.dart';
 import 'vip_daily_reward_dialog.dart';

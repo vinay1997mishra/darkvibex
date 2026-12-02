@@ -6,7 +6,6 @@ import '../h5/h5_page.dart';
 import '../i18n/darkvibex_localization.dart';
 import '../utils/public_user_id.dart';
 import '../ui/tinni_style.dart';
-import 'cosmetics_shop_screen.dart';
 import 'profile_screen.dart';
 
 String _settingsText(AppState state, String key) =>

@@ -27,7 +27,7 @@ test("cosmetics shop has valid Tinni-style categories, VIP gates, and finite pri
     assert.ok(item.duration_days === 0 || item.duration_days === 30);
   }
 
-  assert.equal(COSMETIC_CATALOG.filter((item) => item.kind === "frame").length, 29);
+  assert.equal(COSMETIC_CATALOG.filter((item) => item.kind === "frame").length, 25);
   assert.ok(
     COSMETIC_CATALOG.every((item) => item.price_coins === 0),
     "all current cosmetics should stay free until the owner sets prices",

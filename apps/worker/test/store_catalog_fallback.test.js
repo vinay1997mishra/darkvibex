@@ -19,7 +19,7 @@ test("a disabled row from another category cannot hide a built-in Store item", a
   const catalog = await effectiveCosmeticCatalog(fakeDb([
     {
       kind: "theme",
-      id: "frame_royal",
+      id: "frame_golden_crown",
       name: "Unrelated theme",
       enabled: 0,
       sort_order: 0,
@@ -29,7 +29,7 @@ test("a disabled row from another category cannot hide a built-in Store item", a
     },
   ]));
 
-  assert.ok(catalog.some((item) => item.id === "frame_royal" && item.kind === "frame"));
+  assert.ok(catalog.some((item) => item.id === "frame_golden_crown" && item.kind === "frame"));
   assert.equal(catalog.length, COSMETIC_CATALOG.length);
 });
 
