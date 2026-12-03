@@ -463,18 +463,17 @@ function placeBet(key){
   hint("Bet <b>" + fmtC(selectedBet) + "</b> on <b>" + fimg(f) + " " + f.label + " (×" + f.mult + ")</b>.");
 }
 async function serverBet(key){
-  try {
   const f = FOODS.find(x => x.key === key);
-  const r = await serverCall("POST", "/api/games/greedy-girl/bet",
-    { user_id: SERVER.user, food_key: key, amount: selectedBet,
-      request_id: requestId(), compact_response: true });
-  if (r && r.ok !== false){
+  try {
+    const r = await serverCall("POST", "/api/games/greedy-girl/bet",
+      { food_key: key, amount: selectedBet, request_id: requestId() });
     myBets[key] = (myBets[key] || 0) + selectedBet;
     refreshFoods(); renderRoundCoins();
-    hint("Bet <b>" + fmtC(selectedBet) + "</b> on <b>" + fimg(f) + " " + f.label + "</b> placed.");
+    hint("Bet <b>" + fmtC(selectedBet) + "</b> on <b>" + f.label + "</b> placed.");
     serverSyncBets();
-  } else {
-    hint("Bet failed: <b>" + (r && r.error ? r.error : "try again") + "</b>.");
+  } catch (e) {
+    hint("Bet was not confirmed. Check My Bets before trying again.");
+    serverSyncBets();
   }
 }
 
@@ -490,12 +489,10 @@ function startBetting(){
 function endBetting(){
   phase = "result"; remainMs = RESULT_MS;
   $("phaseLab").textContent = "";
-  hint("Bets closed — spinning the wheel…");
-  refreshCenter(); /* the girl's kiss video starts now that betting is over */
-  if (SERVER){ serverSyncRound(); return; } hint("Game connection unavailable. Please reload."); return;
-  const pool = FOODS.filter(f => f.key !== prevWinnerKey);
-  const w = pool[Math.floor(Math.random()*pool.length)];
-  rotateTo(w, 4000, () => settleDemo(w));
+  hint("Bets closed — waiting for the server result…");
+  refreshCenter();
+  serverSyncRound();
+  serverSyncHistory();
 }
 /* Jhula style spin — the WHOLE ring of foods rotates like a fairground
    swing (gol ghumta hai), foods staying upright, slowing down until the
@@ -521,23 +518,6 @@ function rotateTo(w, durMs, onDone){
     if (t < 1){ spinRaf = requestAnimationFrame(frame); }
     else { curRot = ((end % 360) + 360) % 360; spinRaf = null; if (onDone) onDone(); }
   })(t0);
-}
-function settleDemo(w){
-  winnerKey = w.key;
-  refreshFoods();
-  const bet = myBets[w.key] || 0;
-  const won = bet > 0 ? bet * w.mult : 0;
-  const lost = Object.entries(myBets).reduce((s,[k,a]) => s + (k === w.key ? 0 : a), 0);
-  if (won > 0){ balance += won; profitToday += won; }
-  profitToday -= lost;
-  prevWinnerKey = w.key;
-  history.unshift({ key: w.key, mult: w.mult, round: roundId });
-  history = history.slice(0, 7);
-  saveHistory();
-  refreshBalance(); refreshResults();
-  const winners = bet > 0 ? [{ name: "You", mult: w.mult, bet, pay: won }] : [];
-  showPopup(w, won, winners);
-  setTimeout(() => { roundId = nextRoundId(); startBetting(); }, 1500);
 }
 // Result popup opens in the middle of the GAME screen (topbar -> LAST RESULTS),
 // not the middle of the whole phone screen.
