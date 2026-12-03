@@ -12165,6 +12165,35 @@ small{display:block;color:#ffd7b0;margin-top:16px;line-height:1.45}
           throw error;
         }
       }
+      // Private asset serving (Worker auth, Vinay 2026-12-03): the R2
+      // bucket is private — no public r2.dev URL. The app loads H5 pages,
+      // images, SVGA and videos ONLY through here, with the secret as a
+      // path segment: /assets/<secret>/<r2-key>. The secret lives only as
+      // a Worker secret (ASSET_AUTH_SECRET) and as hidden fragments in
+      // the app — never in Git, never in a readable URL. Without the
+      // secret the file cannot be found (403), so R2 stays hidden.
+      if (url.pathname.startsWith("/assets/") && request.method === "GET") {
+        const secret = String(env.ASSET_AUTH_SECRET ?? "").trim();
+        if (!secret) return json({ ok: false, error: "asset_auth_not_configured" }, { status: 503 });
+        if (!env.FILES) return json({ ok: false, error: "files_not_bound" }, { status: 503 });
+        const rest = url.pathname.slice("/assets/".length);
+        const slash = rest.indexOf("/");
+        if (slash <= 0) return json({ ok: false, error: "not_found" }, { status: 404 });
+        const provided = rest.slice(0, slash);
+        const key = rest.slice(slash + 1);
+        if (provided !== secret) return json({ ok: false, error: "forbidden" }, { status: 403 });
+        if (!key || key.includes("..") || key.startsWith("/") || key.includes("//")) {
+          return json({ ok: false, error: "invalid_file_key" }, { status: 400 });
+        }
+        const object = await env.FILES.get(key);
+        if (!object) return json({ ok: false, error: "file_not_found" }, { status: 404 });
+        const headers = new Headers(corsHeaders);
+        object.writeHttpMetadata(headers);
+        headers.set("etag", object.httpEtag);
+        headers.set("cache-control", "public, max-age=3600");
+        headers.set("x-content-type-options", "nosniff");
+        return new Response(object.body, { headers });
+      }
       if (url.pathname === "/api/files" && request.method === "GET") {
         if (!env.FILES) return json({ ok: false, error: "files_not_bound" }, { status: 503 });
         const key = String(url.searchParams.get("key") ?? "").trim();
