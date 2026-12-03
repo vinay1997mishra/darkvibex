@@ -226,7 +226,7 @@ window.__dvxGameResult = function(result) {
   pending.resolve(result);
 };
 function sendGameAction(action, fields = {}) {
-  if (!window.DvxGame || typeof window.DvxGame.postMessage !== "function") {
+  if (!window.a || typeof window.a.postMessage !== "function") {
     return Promise.reject(new Error("secure_game_bridge_unavailable"));
   }
   const req = "g" + Date.now().toString(36) + (++gameRequestSeq).toString(36);
@@ -236,7 +236,7 @@ function sendGameAction(action, fields = {}) {
       reject(new Error("game_bridge_timeout"));
     }, 15000);
     gameRequests.set(req, {resolve, reject, timer});
-    window.DvxGame.postMessage(JSON.stringify({req, action, ...fields}));
+    window.a.postMessage(JSON.stringify({req, action, ...fields}));
   });
 }
 
