@@ -18,7 +18,7 @@ import { expireOldMessages } from "./message_retention.js";
 import { checkContent } from "./content_filter.js";
 import { expireOldGameData } from "./game_data_retention.js";
 import { expireOldD1SpaceData } from "./d1_space_retention.js";
-import { vehicleVisualForVipLevel } from "./vehicle_entry_animals.js";
+import { vehicleVisualForVipLevel, setAssetBaseUrl } from "./vehicle_entry_animals.js";
 import { handleOwnerApi } from "./owner_api.js";
 import { awardSellerVipExp, ensureVipSchema, getVipStatus, grantWelcomePack } from "./vip_store.js";
 import { PLAY_PACKS, firstRechargeAvailable, handlePlayWebhook, verifyPlayPurchase } from "./play_billing.js";
@@ -12088,6 +12088,14 @@ export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
     const url = new URL(request.url);
+
+    // R2 is PRIVATE (r2.dev disabled 2026-12-03) — no direct R2 link
+    // exists anywhere. Every catalog URL (VIP frames, vehicles, medals,
+    // tags, ribbons, ...) is built from the Worker /assets/<secret>/
+    // route, with the secret from env so it never appears in this repo.
+    if (env.ASSET_AUTH_SECRET) {
+      setAssetBaseUrl(`${url.origin}/assets/${env.ASSET_AUTH_SECRET}`);
+    }
 
     const inviteLandingMatch = url.pathname.match(/^\/invite\/([1-9]\d{6})$/);
     if (inviteLandingMatch && request.method === "GET") {

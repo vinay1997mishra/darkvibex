@@ -35,30 +35,23 @@
 // VIDEO: every entry is a rendered MP4 (video_player), NOT SVGA /
 // Lottie — the app has NO SVGA and NO Lottie package. video_file is
 // the exact filename in videos/ (720x1280 vertical, 10 s, except
-// Bear VIP14 = 8 s). Playback is DIRECT from Cloudflare R2:
+// Bear VIP14 = 8 s). Playback is through the Worker asset route:
 // videoUrlForVipLevel(level) = R2_PUBLIC_BASE_URL + '/' + video_key,
 // played via video_player (VideoPlayerController.networkUrl) in
-// CustomAssetEffectPlayback (active_vehicle_video_key = that full
-// direct R2 URL). NO Worker URL in the playback path. Do NOT commit
-// the MP4s to git — they live in R2 bucket "darkvibex-files" under
-// vehicles/ (see README "Direct R2 playback").
-
-// DIRECT R2 PLAYBACK (Vinay, 2026-11-18) — videos play DIRECTLY from
-// Cloudflare R2, with NO Worker in the playback path. The Worker
-// (darkvibex-api, wrangler.jsonc) already has an R2 binding FILES ->
-// bucket "darkvibex-files", but that binding is only for upload/storage.
-// Playback: app video_player fetches the MP4 straight from the R2
-// public URL (Cloudflare CDN, zero egress) — fastest start on room
-// entry, no Worker hop. Set R2_PUBLIC_BASE_URL below to the bucket's
-// public base URL, with NO trailing slash:
-//   - Custom domain (recommended): e.g. 'https://cdn.example.com'
-//     (R2 bucket > Settings > Custom Domain — use your own domain)
-//   - Or the public r2.dev URL: e.g. 'https://pub-xxx.r2.dev'
-//     (R2 bucket > Settings > allow public access / r2.dev subdomain)
-//   Leave it '' until the domain is set — videoUrlForVipLevel()
-//   then returns null and the CustomPaint fallback is used.
-//   Do NOT invent a domain here; the real one is set by Vinay.
-export const R2_PUBLIC_BASE_URL = 'https://pub-0577c2bbe5f6499eb0dd9e44ec5cae8a.r2.dev';
+// CustomAssetEffectPlayback. Do NOT commit the MP4s to git — they live
+// in R2 bucket "darkvibex-files" under vehicles/.
+//
+// ASSET BASE (Vinay, 2026-12-03) — R2 is PRIVATE now (r2.dev disabled),
+// so NO direct R2 link exists anywhere. Assets load ONLY through the
+// Worker /assets/<secret>/ route. The base URL is set at runtime by
+// index.js from env.ASSET_AUTH_SECRET — never hardcode the secret or
+// any public R2 URL here; this file lives in the public repo.
+// Until setAssetBaseUrl() runs, the base is '' and videoUrlForVipLevel()
+// returns null, so callers fall back to the CustomPaint effect.
+export let R2_PUBLIC_BASE_URL = '';
+export function setAssetBaseUrl(url) {
+  R2_PUBLIC_BASE_URL = String(url ?? '').replace(/\/+$/, '');
+}
 
 // R2 object key per vehicle (clean names, uploaded by
 // cloudflare-r2-upload.sh into bucket "darkvibex-files").
@@ -399,9 +392,9 @@ export function vehicleByStyleId(styleId) {
 }
 
 /// Catalog item in the shape vipVisualsForLevel() returns for a vehicle:
-/// video_key is the direct R2 key (vehicles/vip<N>-<animal>.mp4). The app
-/// plays it DIRECTLY from R2 (VideoPlayerController.networkUrl) — never
-/// through the Worker /api/files, whose allowlist rejects vehicles/ keys.
+/// video_key is the R2 object key (vehicles/vip<N>-<animal>.mp4). The app
+/// plays it through the Worker /assets/<secret>/ route — never a direct
+/// R2 link (R2 is private since 2026-12-03).
 /// Used as the FALLBACK in vipVisualsForLevel() when the Owner has not
 /// configured a vehicle_entry_id for the level and the member has no
 /// equipped custom vehicle. Precedence: equipped custom vehicle > Owner
@@ -426,9 +419,9 @@ export function videoFileForVipLevel(level) {
   return v == null ? null : v.video_file;
 }
 
-// Direct R2 playback helpers — the single place the public base URL
-// is joined to a vehicle's R2 key. Returns null when R2 is not
-// configured yet (R2_PUBLIC_BASE_URL == ''), so callers fall back
+// Worker asset-route helpers — the single place the asset base URL
+// is joined to a vehicle's R2 key. Returns null when the base is not
+// set yet (R2_PUBLIC_BASE_URL == ''), so callers fall back
 // to the CustomPaint effect instead of playing a broken URL.
 export function isR2Configured() {
   return typeof R2_PUBLIC_BASE_URL === 'string' && R2_PUBLIC_BASE_URL.trim() !== '';
@@ -441,8 +434,8 @@ export function videoUrlForVipLevel(level) {
   return `${base}/${v.video_key}`;
 }
 
-// Full direct R2 URL for every vehicle (null entries only when R2
-// is unconfigured). Example once configured:
+// Full Worker asset URL for every vehicle (null entries only when the
+// base is unset). Example once configured:
 //   videoUrlForVipLevel(17) -> '<base>/vehicles/vip17-phoenix.mp4'
 export function allVideoUrls() {
   return VEHICLE_ENTRY_CATALOG.map((v) => ({
