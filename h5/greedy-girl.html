@@ -188,10 +188,7 @@
    cycle = 30s betting + 5s result spin. Bets 5K..5M. 8 foods around a
    ring, multipliers 5/5/5/5/10/15/25/45. The winning food pays the
    multiplier printed on its bubble. Server settlement decides results.
-   Server mode: ?api=<origin>&user=<userId>&token=<session> polls
-   GET /api/games/greedy-girl/round, /my-bets, /history and POSTs
-   /api/games/greedy-girl/bet {user_id, food_key, amount, request_id}.
-   Without those params: local demo with the same rules. */
+   All game state, betting and settlement are supplied by the authenticated native bridge. */
 const FOODS = [
   { key:"tomato",   img:"foods/tomato.jpg",   label:"Tomato",   mult:5  },
   { key:"broccoli", img:"foods/broccoli.jpg", label:"Broccoli", mult:5  },
@@ -244,14 +241,8 @@ let balance = 0, profitToday = 0;
 let selectedBet = 5000;
 let myBets = {};
 let history = [];
-/* Last Results stay saved below even after the game closes (Vinay,
-   2026-12-03): keep a device copy in localStorage, loaded on start. */
-const HIST_KEY = "dvx_greedy_girl_history";
-function saveHistory(){ try { localStorage.setItem(HIST_KEY, JSON.stringify(history)); } catch (e) {} }
-try {
-  const saved = JSON.parse(localStorage.getItem(HIST_KEY) || "[]");
-  if (Array.isArray(saved)) history = saved.filter(h => h && h.key).slice(0, 7);
-} catch (e) {}
+// History is server-authoritative; do not restore stale or demo results from local storage.
+function saveHistory() {}
 let roundId = 1, phase = "betting", remainMs = ROUND_MS, cycleMs = ROUND_MS + RESULT_MS;
 /* Rounds run 00:00-00:00, always (Vinay, 2026-12-03): at midnight the
    round numbering restarts from Round 1. */
