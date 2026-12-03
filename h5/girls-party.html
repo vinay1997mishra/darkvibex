@@ -110,7 +110,7 @@
   .popbox h2 { margin: 0 0 4px; color: #ffd76a; font-size: 13px; }
   .popbox .winface { width: 76px; height: 104px; margin: 6px auto 4px; border-radius: 8px;
     overflow: hidden; border: 2px solid #ffd76a; }
-  .popbox .winface svg, .popbox .winface img { width: 100%; height: 100%; display: block; object-fit: cover; }
+  .popbox .winface svg, .popbox .winface img, .popbox .winface video { width: 100%; height: 100%; display: block; object-fit: cover; }
   .popbox .winpay { font-size: 12px; font-weight: 900; color: #7dff9e; margin: 4px 0 6px; }
   .popbox h3 { margin: 6px 0 6px; font-size: 10px; letter-spacing: 2px; color: #d9b96a; }
   .top3 { text-align: left; }
@@ -390,6 +390,7 @@ function placeBet(key){
   hint("Bet <b>" + fmtC(selectedBet) + "</b> on <b>" + g.mult + "×</b>.");
 }
 async function serverBet(key){
+  try {
   const g = GIRLS.find(x => x.key === key);
   const r = await serverCall("POST", "/api/games/fruit-party/bet",
     { user_id: SERVER.user, fruit_key: key, amount: selectedBet,
@@ -417,7 +418,7 @@ $("luckyGold").addEventListener("click", () => setLucky("gold"));
 
 /* ---- rounds ---- */
 function startBetting(){
-  phase = "betting"; remainMs = ROUND_MS; winnerKey = null;
+  phase = "betting"; remainMs = ROUND_MS; winnerKey = null; spunRoundId = 0;
   clearSpin();
   myBets = {}; renderRoundCoins();
   /* demo: ~1 in 6 rounds is a lucky round */
@@ -533,7 +534,7 @@ function showPopup(w, won, winners){
   if (winnerVideo.readyState >= 2) playWinner();
   else winnerVideo.addEventListener("canplay", playWinner, {once:true});
   $("popName").textContent = w.mult + "×" + (w.mult === 45 ? " • GREEN GIRL" : "");
-  $("popPay").textContent = won > 0 ? "You won +" + fmtC(won) + " coins!" : "No win this round — try the next one!";
+  $("popPay").textContent = won > 0 ? "You won +" + fmtC(won) + " coins!" : ((winners || []).length ? "Round winners are shown below." : "No winning players this round.");
   const all = (winners || []).slice().sort((a,b) =>
     Number(b.winning_coins || b.pay || 0) - Number(a.winning_coins || a.pay || 0));
   const top = $("top3"); top.innerHTML = "";
@@ -628,7 +629,7 @@ sendGameAction("balance").then(r => { if (r && typeof r.coins === "number") { ba
 startBetting();
 clockTimer = setInterval(tick, 250);
 if (SERVER){
-  roundTimer = setInterval(() => { serverSyncRound(); serverSyncBets(); serverSyncHistory(); }, 3000);
+  roundTimer = setInterval(() => { serverSyncRound(); serverSyncBets(); serverSyncHistory(); sendGameAction("balance").catch(() => {}); }, 3000);
   serverSyncRound(); serverSyncBets(); serverSyncHistory();
 }
 /* ---- games run separately, never together (Mr. Wrong, 2026-12-03) ----
