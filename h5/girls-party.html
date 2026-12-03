@@ -241,7 +241,7 @@ function nextRoundId(){
   if (d !== currentDay){ currentDay = d; return 1; }
   return roundId + 1;
 }
-let prevWinnerKey = null, winnerKey = null;
+let prevWinnerKey = null, winnerKey = null, spunRoundId = 0;
 let luckyMode = null;       // null | "silver" | "gold"
 let luckyRound = null;      // {kind} when this round is a lucky round
 let roundTimer = null, clockTimer = null;
@@ -516,14 +516,39 @@ function centerPopupOnGame(){
 }
 function showPopup(w, won, winners){
   $("popTitle").textContent = "🎉 " + w.mult + "× Wins!";
-  $("popFace").innerHTML = girlFace(w);
+  const girlColour = GIRL_PHOTO[w.key] || "purple";
+  const still = "fruit-party/girls/" + girlColour + ".jpg";
+  const clip = girlColour === "purple"
+    ? "greedy-girl/greedy-girl-kiss-emote.mp4"
+    : "fruit-party/girls/" + girlColour + "-kiss.mp4";
+  $("popFace").innerHTML =
+    '<video class="winner-video" muted playsinline webkit-playsinline preload="auto" poster="' + still + '" src="' + clip + '"></video>';
+  const winnerVideo = $("popFace").querySelector("video");
+  winnerVideo.addEventListener("error", () => {
+    $("popFace").innerHTML = '<img src="' + still + '" alt="">';
+  }, {once:true});
+  const playWinner = () => winnerVideo.play().catch(() => {
+    $("popFace").innerHTML = '<img src="' + still + '" alt="">';
+  });
+  if (winnerVideo.readyState >= 2) playWinner();
+  else winnerVideo.addEventListener("canplay", playWinner, {once:true});
   $("popName").textContent = w.mult + "×" + (w.mult === 45 ? " • GREEN GIRL" : "");
   $("popPay").textContent = won > 0 ? "You won +" + fmtC(won) + " coins!" : "No win this round — try the next one!";
-  const all = (winners || []).slice().sort((a,b) => b.pay - a.pay);
-  $("top3").innerHTML = all.length
-    ? all.slice(0, 3).map((r,i) =>
-        '<div class="row"><span>' + (i+1) + ". You</span><b>+" + fmtC(r.pay) + '</b></div>').join("")
-    : '<div class="row"><span>Winner data unavailable</span><b>—</b></div>';
+  const all = (winners || []).slice().sort((a,b) =>
+    Number(b.winning_coins || b.pay || 0) - Number(a.winning_coins || a.pay || 0));
+  const top = $("top3"); top.innerHTML = "";
+  if (!all.length) {
+    top.textContent = "No winning players this round.";
+  } else {
+    all.slice(0, 3).forEach((r, i) => {
+      const row = document.createElement("div"); row.className = "row";
+      const name = document.createElement("span");
+      name.textContent = (i + 1) + ". " + String(r.display_name || r.name || "Player");
+      const amount = document.createElement("b");
+      amount.textContent = "+" + fmtC(Number(r.winning_coins || r.pay || 0));
+      row.append(name, amount); top.appendChild(row);
+    });
+  }
   centerPopupOnGame();
   $("popup").classList.add("show");
 }
@@ -560,11 +585,28 @@ async function serverSyncHistory(){
   try {
     const r = await serverCall("GET", "/api/games/fruit-party/history");
     if (r && Array.isArray(r.history)){
-      history = r.history.map(h => ({ key: h.fruit_key, mult: (GIRLS.find(g => g.key === h.fruit_key) || {}).mult || 0, round: h.round_id }));
+      history = r.history.map(h => {
+        const key = h.fruit && h.fruit.key ? h.fruit.key : h.fruit_key;
+        return {
+          key,
+          mult: (GIRLS.find(g => g.key === key) || {}).mult || 0,
+          round: Number(h.round_id),
+          top_winners: Array.isArray(h.top_winners) ? h.top_winners : [],
+        };
+      });
       saveHistory();
       refreshResults();
+      if (phase === "result" && history.length &&
+          Number(history[0].round) === Number(roundId) && spunRoundId !== roundId) {
+        spunRoundId = roundId;
+        const winner = GIRLS.find(g => g.key === history[0].key);
+        if (winner) {
+          winnerKey = winner.key; refreshTiles(); startSpin(winner, RESULT_MS);
+          showPopup(winner, 0, history[0].top_winners || []);
+        }
+      }
     }
-  } catch (e) {}
+  } catch (e) { hint("Could not sync game results. Retrying…"); }
 }
 
 /* ---- clock ---- */
