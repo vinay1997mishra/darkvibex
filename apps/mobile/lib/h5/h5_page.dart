@@ -112,6 +112,16 @@ class _H5WebViewState extends State<H5WebView> {
         },
       );
     }
+    if ((widget.page == H5Page.girlsParty || widget.page == H5Page.greedyGirl) &&
+        widget.state != null) {
+      _controller.setMediaPlaybackRequiresUserGesture(false);
+      _controller.addJavaScriptChannel(
+        'DvxGame',
+        onMessageReceived: (JavaScriptMessage message) {
+          _handleGameMessage(message.message);
+        },
+      );
+    }
     _controller.loadRequest(Uri.parse(H5Urls.urlFor(widget.page)));
   }
 
@@ -235,6 +245,110 @@ class _H5WebViewState extends State<H5WebView> {
       }
     } catch (_) {
       _storeResult(<String, dynamic>{'req': req, 'ok': false, 'error': 'failed'});
+    }
+  }
+
+  void _gameResult(Map<String, dynamic> result) {
+    if (!mounted) return;
+    final String payload = jsonEncode(result);
+    _controller.runJavaScript(
+      'window.__dvxGameResult && window.__dvxGameResult($payload);',
+    );
+  }
+
+  Future<void> _handleGameMessage(String raw) async {
+    final AppState? state = widget.state;
+    if (state == null || !state.isAuthenticated || !state.backendConnected ||
+        state.userId.trim().isEmpty) {
+      _gameResult(<String, dynamic>{'ok': false, 'error': 'login_required'});
+      return;
+    }
+    Map<String, dynamic> msg;
+    try {
+      msg = jsonDecode(raw) as Map<String, dynamic>;
+    } catch (_) {
+      _gameResult(<String, dynamic>{'ok': false, 'error': 'invalid_request'});
+      return;
+    }
+    final String req = (msg['req'] ?? '').toString();
+    final String action = (msg['action'] ?? '').toString();
+    if (req.isEmpty || req.length > 80) {
+      _gameResult(<String, dynamic>{'req': req, 'ok': false, 'error': 'invalid_request'});
+      return;
+    }
+    final bool girls = widget.page == H5Page.girlsParty;
+    final bool greedy = widget.page == H5Page.greedyGirl;
+    if (!girls && !greedy) return;
+    try {
+      Map<String, dynamic>? result;
+      switch (action) {
+        case 'balance':
+          await state.refreshWallet(notify: false);
+          result = <String, dynamic>{'ok': true, 'coins': state.coins};
+          break;
+        case 'round':
+          result = girls
+              ? await state.backend.fruitPartyRound()
+              : await state.backend.greedyGirlRound();
+          break;
+        case 'my_bets':
+          result = girls
+              ? await state.backend.fruitPartyMyBets()
+              : await state.backend.greedyGirlMyBets();
+          break;
+        case 'history':
+          result = girls
+              ? await state.backend.fruitPartyHistory()
+              : await state.backend.greedyGirlHistory();
+          break;
+        case 'bet':
+          final String key = (msg['key'] ?? '').toString();
+          final int? amount = int.tryParse((msg['amount'] ?? '').toString());
+          final String requestId = (msg['request_id'] ?? '').toString();
+          const List<String> girlKeys = <String>[
+            'lemon', 'raspberry', 'kiwi', 'plum',
+            'banana', 'strawberry', 'watermelon', 'cherry',
+          ];
+          const List<String> foodKeys = <String>[
+            'tomato', 'broccoli', 'cucumber', 'carrot',
+            'hotdog', 'corn', 'lettuce', 'skewer',
+          ];
+          final List<String> validKeys = girls ? girlKeys : foodKeys;
+          final int maxBet = girls ? 20000000 : 5000000;
+          if (!validKeys.contains(key) || amount == null || amount <= 0 ||
+              amount > maxBet || requestId.isEmpty || requestId.length > 80) {
+            result = <String, dynamic>{'ok': false, 'error': 'invalid_bet'};
+            break;
+          }
+          result = girls
+              ? await state.backend.fruitPartyBet(
+                  userId: state.userId,
+                  fruitKey: key,
+                  amount: amount,
+                  requestId: requestId,
+                )
+              : await state.backend.greedyGirlBet(
+                  userId: state.userId,
+                  foodKey: key,
+                  amount: amount,
+                  requestId: requestId,
+                );
+          if (result?['ok'] == true) {
+            await state.refreshWallet(notify: false);
+            result = <String, dynamic>{...result!, 'coins': state.coins};
+          }
+          break;
+        default:
+          result = <String, dynamic>{'ok': false, 'error': 'unsupported_action'};
+      }
+      _gameResult(<String, dynamic>{
+        'req': req,
+        if (result != null) ...result,
+        'ok': result != null && result['ok'] != false,
+        if (result == null) 'error': 'server_unavailable',
+      });
+    } catch (_) {
+      _gameResult(<String, dynamic>{'req': req, 'ok': false, 'error': 'request_failed'});
     }
   }
 
