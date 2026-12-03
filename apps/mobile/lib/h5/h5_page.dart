@@ -121,7 +121,7 @@ class _H5WebViewState extends State<H5WebView> {
         unawaited(platformController.setMediaPlaybackRequiresUserGesture(false));
       }
       _controller.addJavaScriptChannel(
-        'DvxGame',
+        'A',
         onMessageReceived: (JavaScriptMessage message) {
           _handleGameMessage(message.message);
         },
