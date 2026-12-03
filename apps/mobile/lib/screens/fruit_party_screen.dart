@@ -1578,7 +1578,7 @@ class _KissVideoState extends State<_KissVideo> {
     _controller = controller;
     try {
       await controller.setVolume(0);
-      await controller.setLooping(true);
+      await controller.setLooping(false);
       await controller.initialize();
     } catch (_) {
       // Video unavailable (offline / test): keep the still.
