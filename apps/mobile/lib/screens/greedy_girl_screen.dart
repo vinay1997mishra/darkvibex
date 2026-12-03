@@ -945,9 +945,10 @@ class _GreedyGirlScreenState extends State<GreedyGirlScreen> {
         ? (result['top_winners'] as List).whereType<Map>().take(3).toList()
         : const <Map>[];
     final controller = _kissController;
+    // Keep the result card compact and let taps outside its bounds
+    // reach the live game board; do not dim or block the whole screen.
     return Container(
       alignment: Alignment.center,
-      color: const Color(0xFF160B2B).withValues(alpha: .28),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 250, maxHeight: 280),
         child: Container(
