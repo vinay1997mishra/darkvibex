@@ -1,12 +1,15 @@
 import 'package:darkvibex/vip/role_tag_assets.dart';
+import 'package:darkvibex/vip/vip_visual_assets.dart';
 import 'package:darkvibex/widgets/role_tag_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('role tag URLs map every slug to its R2 PNG', () {
-    const base =
-        'https://pub-0577c2bbe5f6499eb0dd9e44ec5cae8a.r2.dev';
+  test('role tag URLs map every slug to its asset PNG', () {
+    // Worker auth (Vinay, 2026-12-03): assets load via the Worker, not
+    // the public R2 URL — so the expected base comes from the app code,
+    // not a hardcoded R2 address.
+    final base = kVipVisualR2PublicBaseUrl;
     expect(kRoleTagSlugs, hasLength(6));
     for (final slug in kRoleTagSlugs) {
       expect(roleTagUrlForSlug(slug), '$base/tags/role-$slug.png');
