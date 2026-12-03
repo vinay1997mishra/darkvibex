@@ -1,4 +1,4 @@
-name: DarkVibeX Artifact Cleanup
+name: VybeD Artifact Cleanup
 
 on:
   push:
@@ -14,14 +14,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: darkvibex-artifact-cleanup
+  group: vybed-artifact-cleanup
   cancel-in-progress: true
 
 jobs:
   cleanup:
     runs-on: ubuntu-latest
     steps:
-      - name: Keep latest DarkVibeX artifact set and delete older artifacts
+      - name: Keep latest VybeD artifact set and delete older artifacts
         uses: actions/github-script@v7
         with:
           script: |
@@ -40,7 +40,7 @@ jobs:
               .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
             if (active.length === 0) {
-              core.info("No active DarkVibeX artifacts found.");
+              core.info("No active VybeD artifacts found.");
               return;
             }
 
@@ -52,7 +52,7 @@ jobs:
             const keep = active.filter(a => a.workflow_run?.id === latestRunId);
             const remove = active.filter(a => a.workflow_run?.id !== latestRunId);
 
-            core.info(`Keeping latest DarkVibeX run ${latestRunId} with ${keep.length} artifact(s).`);
+            core.info(`Keeping latest VybeD run ${latestRunId} with ${keep.length} artifact(s).`);
             for (const a of keep) {
               core.info(`KEEP ${a.id} ${a.name} ${a.size_in_bytes} bytes`);
             }
@@ -70,4 +70,4 @@ jobs:
               core.info(`DELETE ${a.id} ${a.name}`);
             }
 
-            core.info(`Deleted ${deleted} old DarkVibeX artifact(s), freed approximately ${freed} bytes.`);
+            core.info(`Deleted ${deleted} old VybeD artifact(s), freed approximately ${freed} bytes.`);
