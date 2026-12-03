@@ -6,8 +6,10 @@ import 'package:material_ui/material_ui.dart';
 /// be a piano keyboard — he asked for a remote-like icon instead. It looks
 /// like the 🎮 game controller: WHITE body, D-pad on the left, 4 action
 /// buttons on the right in the emoji's colours (yellow / red / green /
-/// blue). Tapping it still opens the game panel, exactly like the piano
-/// button did.
+/// blue). 2026-12-03: NO square box around it — the button IS the gamepad
+/// shape itself ("square me hai... aisa nhi hai... pura wala hta diyo"),
+/// with a 3D gradient + gloss + drop shadow. Tapping it still opens the
+/// game panel, exactly like the piano button did.
 class RoomGameRemoteLogo extends StatelessWidget {
   const RoomGameRemoteLogo({super.key, required this.size});
 
@@ -19,28 +21,8 @@ class RoomGameRemoteLogo extends StatelessWidget {
       key: const Key('game-remote-logo'),
       width: size,
       height: size * 0.66,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(size * 0.16),
-          border: Border.all(
-            color: const Color(0xFF222222),
-            width: 1.2,
-          ),
-          boxShadow: const <BoxShadow>[
-            BoxShadow(
-              color: Color(0x55000000),
-              blurRadius: 8,
-              spreadRadius: 0.5,
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(size * 0.13),
-          child: CustomPaint(
-            painter: _GameRemotePainter(),
-          ),
-        ),
+      child: CustomPaint(
+        painter: _GameRemotePainter(),
       ),
     );
   }
@@ -53,8 +35,49 @@ class _GameRemotePainter extends CustomPainter {
     final h = size.height;
     const dark = Color(0xFF222222);
 
+    // Gamepad silhouette (🎮): wide top, two handles curving down.
+    // No square/rect box — the shape itself is the button.
+    final body = Path()
+      ..moveTo(w * 0.07, h * 0.30)
+      ..cubicTo(w * 0.08, h * 0.10, w * 0.20, h * 0.02, w * 0.32, h * 0.04)
+      ..lineTo(w * 0.68, h * 0.04)
+      ..cubicTo(w * 0.80, h * 0.02, w * 0.92, h * 0.10, w * 0.93, h * 0.30)
+      ..cubicTo(w * 0.94, h * 0.48, w * 0.96, h * 0.62, w * 0.93, h * 0.82)
+      ..cubicTo(w * 0.91, h * 0.96, w * 0.84, h * 1.00, w * 0.79, h * 0.94)
+      ..cubicTo(w * 0.74, h * 0.88, w * 0.70, h * 0.72, w * 0.66, h * 0.66)
+      ..cubicTo(w * 0.60, h * 0.58, w * 0.40, h * 0.58, w * 0.34, h * 0.66)
+      ..cubicTo(w * 0.30, h * 0.72, w * 0.26, h * 0.88, w * 0.21, h * 0.94)
+      ..cubicTo(w * 0.16, h * 1.00, w * 0.09, h * 0.96, w * 0.07, h * 0.82)
+      ..cubicTo(w * 0.04, h * 0.62, w * 0.06, h * 0.48, w * 0.07, h * 0.30)
+      ..close();
+
+    // Soft drop shadow (3D lift).
+    canvas.drawShadow(body, const Color(0x88000000), 4.0, false);
+
+    // Body: white 3D gradient — light on top, light grey at the bottom.
+    canvas.drawPath(
+      body,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[Color(0xFFFFFFFF), Color(0xFFE7E7E7)],
+        ).createShader(Offset.zero & size),
+    );
+
+    // Gloss highlight across the top.
+    final gloss = Path()
+      ..moveTo(w * 0.18, h * 0.18)
+      ..quadraticBezierTo(w * 0.50, h * 0.07, w * 0.82, h * 0.18)
+      ..quadraticBezierTo(w * 0.50, h * 0.13, w * 0.18, h * 0.18)
+      ..close();
+    canvas.drawPath(
+      gloss,
+      Paint()..color = Colors.white.withValues(alpha: 0.9),
+    );
+
     // D-pad (left): a plus-shaped cross, dark on the white body.
-    final dpadCenter = Offset(w * 0.24, h * 0.5);
+    final dpadCenter = Offset(w * 0.24, h * 0.42);
     final dpadArm = w * 0.075;
     final dpadThick = w * 0.055;
     final dpadPaint = Paint()..color = dark;
@@ -83,34 +106,67 @@ class _GameRemotePainter extends CustomPainter {
 
     // 4 action buttons (right): the 🎮 emoji's colours —
     // top yellow, right red, bottom green, left blue.
-    final btnCenter = Offset(w * 0.74, h * 0.5);
+    final btnCenter = Offset(w * 0.74, h * 0.42);
     final btnR = w * 0.062;
     final btnGap = w * 0.085;
-    canvas.drawCircle(
+    _draw3dButton(
+      canvas,
       Offset(btnCenter.dx, btnCenter.dy - btnGap),
       btnR,
-      Paint()..color = const Color(0xFFFFC107),
+      const Color(0xFFFFC107),
     );
-    canvas.drawCircle(
+    _draw3dButton(
+      canvas,
       Offset(btnCenter.dx + btnGap, btnCenter.dy),
       btnR,
-      Paint()..color = const Color(0xFFE53935),
+      const Color(0xFFE53935),
     );
-    canvas.drawCircle(
+    _draw3dButton(
+      canvas,
       Offset(btnCenter.dx, btnCenter.dy + btnGap),
       btnR,
-      Paint()..color = const Color(0xFF43A047),
+      const Color(0xFF43A047),
     );
-    canvas.drawCircle(
+    _draw3dButton(
+      canvas,
       Offset(btnCenter.dx - btnGap, btnCenter.dy),
       btnR,
-      Paint()..color = const Color(0xFF1E88E5),
+      const Color(0xFF1E88E5),
     );
 
     // Centre: two tiny dots (start / select).
     final dotPaint = Paint()..color = dark.withValues(alpha: 0.6);
-    canvas.drawCircle(Offset(w * 0.47, h * 0.42), w * 0.02, dotPaint);
-    canvas.drawCircle(Offset(w * 0.53, h * 0.58), w * 0.02, dotPaint);
+    canvas.drawCircle(Offset(w * 0.47, h * 0.38), w * 0.02, dotPaint);
+    canvas.drawCircle(Offset(w * 0.53, h * 0.52), w * 0.02, dotPaint);
+  }
+
+  void _draw3dButton(Canvas canvas, Offset center, double r, Color color) {
+    // Tiny shadow under the button, then a radial-shaded face with a
+    // gloss dot — the button looks raised (3D).
+    canvas.drawCircle(
+      center + Offset(0, r * 0.14),
+      r,
+      Paint()..color = Colors.black.withValues(alpha: 0.25),
+    );
+    canvas.drawCircle(
+      center,
+      r,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.35, -0.4),
+          colors: <Color>[
+            Color.lerp(color, Colors.white, 0.55)!,
+            color,
+            Color.lerp(color, Colors.black, 0.25)!,
+          ],
+          stops: const <double>[0, 0.55, 1],
+        ).createShader(Rect.fromCircle(center: center, radius: r)),
+    );
+    canvas.drawCircle(
+      center + Offset(-r * 0.3, -r * 0.35),
+      r * 0.28,
+      Paint()..color = Colors.white.withValues(alpha: 0.75),
+    );
   }
 
   @override
