@@ -32,7 +32,7 @@ class H5Urls {
   /// change so the WebView fetches the new version instead of a cached
   /// copy (Vinay, 2026-12-03: Girls Party / Greedy Girl showed stale
   /// pages with missing girls after the R2 paths were fixed).
-  static const String version = '20261204';
+  static const String version = '20261205';
 
   static String get base => decodeHidden(kHiddenAssetBaseFragments);
 
