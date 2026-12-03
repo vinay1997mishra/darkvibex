@@ -227,6 +227,7 @@ void main() {
     expect(fruitParty, isNot(contains("withValues(alpha: .72)")));
     expect(fruitParty, contains("fruitPartyGirlKissUrl(girl)"));
     expect(fruitParty, contains("fruitPartyGirlForFruitKey(key)"));
+    expect(fruitParty, contains("await controller.setLooping(false);"));
 
     final greedyGirl =
         File('lib/screens/greedy_girl_screen.dart').readAsStringSync();
@@ -286,6 +287,8 @@ void main() {
     expect(greedyGirl, contains('_playedResultRoundId == roundId'));
     expect(greedyGirl, contains('_maybePlayCurrentResult()'));
     expect(greedyGirl, contains('TOP 3 WINNERS'));
+    expect(greedyGirl, isNot(contains('withValues(alpha: .28)')));
+    expect(greedyGirl, contains('await controller.setLooping(false);'));
 
     final api = File('lib/infra/backend_api.dart').readAsStringSync();
     expect(api, isNot(contains("'/api/games/fruit-party/state'")));
