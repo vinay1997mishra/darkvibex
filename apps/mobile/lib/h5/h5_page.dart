@@ -115,6 +115,20 @@ class _H5WebViewState extends State<H5WebView> {
     _controller.loadRequest(Uri.parse(H5Urls.urlFor(widget.page)));
   }
 
+  @override
+  void didUpdateWidget(H5WebView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The controller is created once in initState, so when the overlay
+    // switches games (e.g. Greedy Girl -> Girls Party) the WebView must
+    // reload — otherwise the old page (and its video) stays on screen
+    // under the new title (Vinay, 2026-12-03: Girls Party showed a
+    // black broken video player instead of the game).
+    if (oldWidget.page != widget.page) {
+      _failed = false;
+      _controller.loadRequest(Uri.parse(H5Urls.urlFor(widget.page)));
+    }
+  }
+
   void _storeResult(Map<String, dynamic> result) {
     if (!mounted) return;
     final String payload = jsonEncode(result);
