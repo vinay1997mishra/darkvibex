@@ -116,9 +116,10 @@ class _H5WebViewState extends State<H5WebView> {
     }
     if ((widget.page == H5Page.girlsParty || widget.page == H5Page.greedyGirl) &&
         widget.state != null) {
-      if (_controller.platform is AndroidWebViewController) {
-        unawaited((_controller.platform as AndroidWebViewController)
-            .setMediaPlaybackRequiresUserGesture(false));
+      final platformController = _controller.platform;
+      if (platformController != null &&
+          platformController is AndroidWebViewController) {
+        unawaited(platformController.setMediaPlaybackRequiresUserGesture(false));
       }
       _controller.addJavaScriptChannel(
         'DvxGame',
