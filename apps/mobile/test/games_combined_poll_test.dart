@@ -218,6 +218,16 @@ void main() {
       isNot(contains('fruitPartyRound();\n      bets = await')),
     );
 
+    // Girls Party result presentation must stay compact and must not
+    // place a dimming/pointer-blocking scrim over the game board.
+    expect(fruitParty, contains("if (_round['phase']?.toString() != 'result_spin'"));
+    expect(fruitParty, contains("width: 264,"));
+    expect(fruitParty, contains("width: 76,\\n                      height: 104,"));
+    expect(fruitParty, contains("key: const Key('fruit-party-top3-winners')"));
+    expect(fruitParty, isNot(contains("withValues(alpha: .72)")));
+    expect(fruitParty, contains("fruitPartyGirlKissUrl(girl)"));
+    expect(fruitParty, contains("fruitPartyGirlForFruitKey(key)"));
+
     final greedyGirl =
         File('lib/screens/greedy_girl_screen.dart').readAsStringSync();
     expect(
