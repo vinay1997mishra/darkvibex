@@ -10,8 +10,7 @@ import '../infra/backend_api.dart';
 import '../infra/agora_rtc.dart';
 import '../infra/local_message_cache.dart';
 import '../ui/tinni_style.dart';
-import 'fruit_party_screen.dart';
-import 'greedy_girl_screen.dart';
+import '../h5/h5_page.dart';
 import 'ludo_screen.dart';
 import 'messages_screen.dart';
 
@@ -692,11 +691,11 @@ class _SharedGameRoomScreenState extends State<SharedGameRoomScreen> {
 
     if (!mounted || selection == null) return;
     if (selection == 'fruit-party') {
-      await showFruitParty(context, widget.state);
+      await Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => H5WebViewScreen(page: H5Page.girlsParty, state: widget.state)));
       return;
     }
     if (selection == 'greedy-girl') {
-      await showGreedyGirl(context, widget.state);
+      await Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => H5WebViewScreen(page: H5Page.greedyGirl, state: widget.state)));
       return;
     }
     if (selection == 'ludo') {
