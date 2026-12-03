@@ -166,10 +166,7 @@
    cycle = 25s betting + 3s result spin. Bets 5K..20M. 8 tiles, multipliers
    5/5/5/5/10/15/25/45. Silver Lucky = first 4 win at their multipliers,
    Gold Lucky = last 4 win. Winner never repeats the previous round.
-   Server mode: ?api=<origin>&user=<userId>&token=<session> polls
-   GET /api/games/fruit-party/round, /my-bets, /history and POSTs
-   /api/games/fruit-party/bet {user_id, fruit_key, amount, request_id}.
-   Without those params: local demo with the same rules. */
+   All game state, betting and settlement are supplied by the authenticated native bridge. */
 const GIRLS = [
   { key:"lemon",      hair:"#1a1a22", style:"long",   skin:"#f6c89f", dress:"#ff5d8f", mult:5  },
   { key:"raspberry",  hair:"#6b3fa0", style:"bun",    skin:"#e8b48c", dress:"#b678ff", mult:5  },
@@ -202,7 +199,7 @@ window.__dvxGameResult = function(result) {
   pending.resolve(result);
 };
 function sendGameAction(action, fields = {}) {
-  if (!window.A || typeof window.A.postMessage !== "function") {
+  if (!window.a || typeof window.a.postMessage !== "function") {
     return Promise.reject(new Error("secure_game_bridge_unavailable"));
   }
   const req = "g" + Date.now().toString(36) + (++gameRequestSeq).toString(36);
@@ -212,7 +209,7 @@ function sendGameAction(action, fields = {}) {
       reject(new Error("game_bridge_timeout"));
     }, 15000);
     gameRequests.set(req, {resolve, reject, timer});
-    window.A.postMessage(JSON.stringify({req, action, ...fields}));
+    window.a.postMessage(JSON.stringify({req, action, ...fields}));
   });
 }
 
@@ -224,14 +221,8 @@ function renderRoundCoins(){
   $("roundCoins").textContent = fmtC(balance);
 }
 let history = [];           // [{key, mult, round}] last 7
-/* Last Results stay saved below even after the game closes (Vinay,
-   2026-12-03): keep a device copy in localStorage, loaded on start. */
-const HIST_KEY = "dvx_girls_party_history";
-function saveHistory(){ try { localStorage.setItem(HIST_KEY, JSON.stringify(history)); } catch (e) {} }
-try {
-  const saved = JSON.parse(localStorage.getItem(HIST_KEY) || "[]");
-  if (Array.isArray(saved)) history = saved.filter(h => h && h.key).slice(0, 7);
-} catch (e) {}
+// History is server-authoritative; do not restore stale or demo results from local storage.
+function saveHistory() {}
 let roundId = 1, phase = "betting", remainMs = ROUND_MS;
 /* Rounds run 00:00-00:00, always (Vinay, 2026-12-03): at midnight the
    round numbering restarts from Round 1. */
@@ -245,7 +236,6 @@ let prevWinnerKey = null, winnerKey = null, spunRoundId = 0;
 let luckyMode = null;       // null | "silver" | "gold"
 let luckyRound = null;      // {kind} when this round is a lucky round
 let roundTimer = null, clockTimer = null;
-let demoWinners = [];       // fake top-3 names for demo popup
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => (n < 0 ? "-" : "+") + Math.abs(n).toLocaleString("en-IN");
