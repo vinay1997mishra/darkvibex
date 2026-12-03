@@ -267,13 +267,15 @@ void main() {
       greedyTimer.substring(0, 150),
       contains('Duration(seconds: 3)'),
     );
-    // The only 5s timer left in Greedy Girl is the local kiss-emote
-    // video replay — it makes no network call.
-    expect('Duration(seconds: 5)'.allMatches(greedyGirl).length, 1);
-    expect(
-      greedyGirl,
-      contains('_kissTimer = Timer.periodic('),
-    );
+    // Greedy Girl's kiss video is result-triggered, not timer- or
+    // bet-triggered. A round-id guard prevents duplicate playback.
+    expect(greedyGirl, isNot(contains('Duration(seconds: 5)')));
+    expect(greedyGirl, isNot(contains('_kissTimer')));
+    expect(greedyGirl, isNot(contains('_replayKissIfPlayer')));
+    expect(greedyGirl, contains('_playResultVideoOnce(String roundId)'));
+    expect(greedyGirl, contains('_playedResultRoundId == roundId'));
+    expect(greedyGirl, contains('_maybePlayCurrentResult()'));
+    expect(greedyGirl, contains('TOP 3 WINNERS'));
 
     final api = File('lib/infra/backend_api.dart').readAsStringSync();
     expect(api, isNot(contains("'/api/games/fruit-party/state'")));
