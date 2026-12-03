@@ -456,11 +456,8 @@ function placeBet(key){
   if (phase !== "betting"){ hint("Betting is closed — wait for the next round."); return; }
   const f = FOODS.find(x => x.key === key);
   if (balance < selectedBet){ hint("Not enough coins for <b>" + fmtC(selectedBet) + "</b>."); return; }
-  if (SERVER){ serverBet(key); return; } hint("Game connection unavailable. Please reload."); return;
-  balance -= selectedBet;
-  myBets[key] = (myBets[key] || 0) + selectedBet;
-  refreshBalance(); refreshFoods(); refreshCenter(); renderRoundCoins();
-  hint("Bet <b>" + fmtC(selectedBet) + "</b> on <b>" + fimg(f) + " " + f.label + " (×" + f.mult + ")</b>.");
+  serverBet(key);
+  return;
 }
 async function serverBet(key){
   const f = FOODS.find(x => x.key === key);
