@@ -187,7 +187,7 @@ const SERVER = q.get("api") && q.get("user") ? {
   origin: q.get("api").replace(/\/+$/,""), user: q.get("user"), token: q.get("token") || ""
 } : null;
 
-let balance = 8000000, profitToday = 0;
+let balance = 0, profitToday = 0;
 let selectedBet = 5000;
 let myBets = {};            // key -> amount (this round)
 /* total coins (same as the top balance) — shows where "playing" was */
