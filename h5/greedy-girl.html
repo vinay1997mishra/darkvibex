@@ -204,7 +204,7 @@ const FOODS = [
 ];
 /* ring positions (x%, y%) — same layout as the app */
 const POS = [[50,10],[79,22],[88,50],[78,79],[50,90],[22,79],[12,50],[21,22]];
-const BET_AMOUNTS = [5000, 10000, 50000, 100000, 200000, 500000, 1000000, 5000000];
+const BET_AMOUNTS = [100, 1000, 10000, 50000, 100000, 200000, 500000, 1000000, 5000000];
 const ROUND_MS = 30000, RESULT_MS = 5000;
 const q = new URLSearchParams(location.search);
 // The page is hosted remotely. Authenticated API calls must go through
@@ -553,11 +553,21 @@ function showPopup(w, won, winners){
   $("popEmoji").innerHTML = fimg(w, 72);
   $("popName").textContent = w.label + " • ×" + w.mult;
   $("popPay").textContent = won > 0 ? "You won +" + fmtC(won) + " coins!" : "No win this round — try the next one!";
-  const all = (winners || []).slice().sort((a,b) => b.pay - a.pay);
-  $("top3").innerHTML = all.length
-    ? all.slice(0, 3).map((r,i) =>
-        '<div class="row"><span>' + (i+1) + ". You</span><b>+" + fmtC(r.pay) + '</b></div>').join("")
-    : '<div class="row"><span>Winner data unavailable</span><b>—</b></div>';
+  const all = (winners || []).slice().sort((a,b) =>
+    Number(b.winning_coins || b.pay || 0) - Number(a.winning_coins || a.pay || 0));
+  const top = $("top3"); top.innerHTML = "";
+  if (!all.length) {
+    top.textContent = "No winning players this round.";
+  } else {
+    all.slice(0, 3).forEach((r, i) => {
+      const row = document.createElement("div"); row.className = "row";
+      const name = document.createElement("span");
+      name.textContent = (i + 1) + ". " + String(r.display_name || r.name || "Player");
+      const amount = document.createElement("b");
+      amount.textContent = "+" + fmtC(Number(r.winning_coins || r.pay || 0));
+      row.append(name, amount); top.appendChild(row);
+    });
+  }
   centerPopupOnGame();
   $("popup").classList.add("show");
 }
@@ -593,14 +603,25 @@ async function serverSyncHistory(){
   try {
     const r = await serverCall("GET", "/api/games/greedy-girl/history");
     if (r && Array.isArray(r.history)){
-      history = r.history.map(h => ({ key: h.food_key, mult: (FOODS.find(f => f.key === h.food_key) || {}).mult || 0, round: h.round_id }));
+      history = r.history.map(h => {
+        const key = h.food && h.food.key ? h.food.key : h.food_key;
+        return {
+          key,
+          mult: (FOODS.find(f => f.key === key) || {}).mult || 0,
+          round: Number(h.round_id),
+          top_winners: Array.isArray(h.top_winners) ? h.top_winners : [],
+        };
+      });
       saveHistory();
       refreshResults();
       /* server result: rotate the ring to the winner, like demo mode */
-      if (phase === "result" && history.length && history[0].round === roundId && spunRoundId !== roundId){
+      if (phase === "result" && history.length && Number(history[0].round) === Number(roundId) && spunRoundId !== roundId){
         spunRoundId = roundId;
         const f = FOODS.find(x => x.key === history[0].key);
-        if (f){ winnerKey = f.key; refreshFoods(); rotateTo(f, 2500); }
+        if (f){
+          winnerKey = f.key; refreshFoods(); rotateTo(f, 2500);
+          showPopup(f, 0, history[0].top_winners || []);
+        }
       }
     }
   } catch (e) {}
