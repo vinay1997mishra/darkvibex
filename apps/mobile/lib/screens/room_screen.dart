@@ -10573,7 +10573,7 @@ class _RoomScreenState extends State<RoomScreen>
               height: MediaQuery.sizeOf(context).height * 0.55,
               child: Container(
                 decoration: const BoxDecoration(
-                  color: Color(0xFF1A0F2E),
+                  color: Colors.transparent,
                   borderRadius:
                       BorderRadius.vertical(top: Radius.circular(18)),
                 ),
