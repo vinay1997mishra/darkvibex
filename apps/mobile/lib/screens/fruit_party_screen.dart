@@ -923,25 +923,27 @@ class _FruitPartyScreenState extends State<FruitPartyScreen> {
         ? 'Result'
         : '${_fruits.firstWhere((f) => f['key'] == fruitKey, orElse: () => {'label': fruitKey})['label'] ?? fruitKey} ×${_fruits.firstWhere((f) => f['key'] == fruitKey, orElse: () => {'multiplier': ''})['multiplier'] ?? ''}';
     final winners = _topWinners;
+    // Keep the result card compact and hit-test only its own bounds:
+    // no dimming barrier or full-screen pointer-blocking layer, so the
+    // board and betting controls remain usable during the result phase.
     return Positioned.fill(
-      child: Container(
-        color: const Color(0xFF150A2E).withValues(alpha: .72),
+      child: Align(
         alignment: Alignment.center,
         child: Container(
           key: const Key('fruit-party-result-popup'),
-          width: 330,
-          padding: const EdgeInsets.all(12),
+          width: 264,
+          padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
               colors: [Color(0xFF3D1A6E), Color(0xFF1B0B38)],
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
             ),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFF5C542), width: 2),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFF5C542), width: 1.5),
             boxShadow: const [
-              BoxShadow(color: Color(0xFF000000), blurRadius: 16),
-              BoxShadow(color: Color(0xFFF5C542), blurRadius: 12),
+              BoxShadow(color: Color(0xFF000000), blurRadius: 12),
+              BoxShadow(color: Color(0xFFF5C542), blurRadius: 8),
             ],
           ),
           child: Column(
@@ -953,7 +955,7 @@ class _FruitPartyScreenState extends State<FruitPartyScreen> {
                     'WINNER',
                     style: TextStyle(
                       color: Color(0xFFF5C542),
-                      fontSize: 16,
+                      fontSize: 13,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
@@ -963,28 +965,27 @@ class _FruitPartyScreenState extends State<FruitPartyScreen> {
                     tooltip: 'Close result',
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(
-                      minWidth: 28,
-                      minHeight: 28,
+                      minWidth: 24,
+                      minHeight: 24,
                     ),
                     onPressed: () =>
                         setState(() => _popupDismissedRound = roundId),
                     icon: const Icon(
                       Icons.close,
-                      size: 18,
+                      size: 16,
                       color: Color(0xFFF5C542),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 4),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(8),
                     child: SizedBox(
-                      width: 104,
-                      height: 150,
+                      width: 76,
+                      height: 104,
                       child: _KissVideo(
                         videoUrl: fruitPartyGirlKissUrl(girl),
                         stillUrl: fruitPartyGirlStillUrl(girl),
@@ -992,7 +993,7 @@ class _FruitPartyScreenState extends State<FruitPartyScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1000,18 +1001,20 @@ class _FruitPartyScreenState extends State<FruitPartyScreen> {
                       children: [
                         Text(
                           winLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: Color(0xFFEDE7FF),
-                            fontSize: 13,
+                            fontSize: 12,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 6),
                         const Text(
                           'TOP 3 WINNERS',
                           style: TextStyle(
                             color: Color(0xFFF5C542),
-                            fontSize: 11,
+                            fontSize: 10,
                             fontWeight: FontWeight.w900,
                           ),
                         ),
@@ -1023,7 +1026,7 @@ class _FruitPartyScreenState extends State<FruitPartyScreen> {
                                   'No winning bet in this round.',
                                   style: TextStyle(
                                     color: Color(0xFFEDE7FF),
-                                    fontSize: 11,
+                                    fontSize: 10,
                                   ),
                                 )
                               : Column(
@@ -1037,7 +1040,7 @@ class _FruitPartyScreenState extends State<FruitPartyScreen> {
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
                                           color: Color(0xFFEDE7FF),
-                                          fontSize: 11,
+                                          fontSize: 10,
                                         ),
                                       ),
                                   ],
@@ -1575,7 +1578,7 @@ class _KissVideoState extends State<_KissVideo> {
     _controller = controller;
     try {
       await controller.setVolume(0);
-      await controller.setLooping(true);
+      await controller.setLooping(false);
       await controller.initialize();
     } catch (_) {
       // Video unavailable (offline / test): keep the still.

@@ -72,7 +72,8 @@ class _GreedyGirlScreenState extends State<GreedyGirlScreen> {
   Timer? clockTimer;
   VideoPlayerController? _kissController;
   bool _kissReady = false;
-  Timer? _kissTimer;
+  bool _kissLoading = false;
+  String? _playedResultRoundId;
 
   Map<String, dynamic> get round =>
       game['round'] is Map ? Map<String, dynamic>.from(game['round'] as Map) : const <String, dynamic>{};
@@ -87,11 +88,6 @@ class _GreedyGirlScreenState extends State<GreedyGirlScreen> {
     }
     return base;
   }
-
-  /// True when this user is playing this round (has a bet down, confirmed
-  /// or still queued). Spectators (no bet) never see the kiss emote.
-  bool get isPlayer =>
-      myBets.values.any((value) => (int.tryParse(value.toString()) ?? 0) > 0);
 
   List<Map<String, dynamic>> get history {
     final raw = game['history'];
@@ -141,8 +137,6 @@ class _GreedyGirlScreenState extends State<GreedyGirlScreen> {
     // results each come from their own endpoint every 3s. The 250ms
     // clock below keeps the countdown ticking locally between syncs;
     // a poll only corrects it to server time.
-    // (The 5s kiss timer further down only replays the local emote
-    // video — it makes no network call.)
     refreshTimer = Timer.periodic(
       const Duration(seconds: 3),
       (_) => unawaited(_load(silent: true)),
@@ -150,82 +144,64 @@ class _GreedyGirlScreenState extends State<GreedyGirlScreen> {
     clockTimer = Timer.periodic(const Duration(milliseconds: 250), (_) {
       if (mounted && game.isNotEmpty) setState(() {});
     });
-    unawaited(_initKissVideo());
-    _kissTimer = Timer.periodic(
-      const Duration(seconds: 5),
-      (_) => _replayKissIfPlayer(),
-    );
   }
 
   @override
   void dispose() {
     refreshTimer?.cancel();
     clockTimer?.cancel();
-    _kissTimer?.cancel();
     _kissController?.dispose();
     super.dispose();
   }
 
-  Future<void> _initKissVideo() async {
-    final controller =
-        VideoPlayerController.networkUrl(Uri.parse(greedyGirlKissEmoteUrl));
-    _kissController = controller;
-    try {
-      await controller.setVolume(0);
-      await controller.setLooping(false);
-      await controller.initialize();
-    } catch (_) {
-      // Video unavailable (offline / test): keep the static background.
-      return;
-    }
-    if (!mounted) return;
-    setState(() => _kissReady = true);
-    _replayKissIfPlayer();
+  /// Start the single Greedy Girl kiss video only when a new server
+  /// result arrives. The round id guard prevents 3-second polling or
+  /// widget rebuilds from replaying the same result.
+  void _playResultVideoOnce(String roundId) {
+    if (_playedResultRoundId == roundId || _kissLoading) return;
+    _playedResultRoundId = roundId;
+    _kissLoading = true;
+    unawaited(() async {
+      final previous = _kissController;
+      _kissController = null;
+      _kissReady = false;
+      await previous?.dispose();
+      final controller =
+          VideoPlayerController.networkUrl(Uri.parse(greedyGirlKissEmoteUrl));
+      _kissController = controller;
+      try {
+        await controller.setVolume(0);
+        await controller.setLooping(false);
+        await controller.initialize();
+        if (!mounted || _playedResultRoundId != roundId) {
+          await controller.dispose();
+          return;
+        }
+        setState(() => _kissReady = true);
+        await controller.play();
+      } catch (_) {
+        // Keep the result card and winners visible if R2/video decoding fails.
+      } finally {
+        _kissLoading = false;
+      }
+    }());
   }
 
-  /// Replays the 5 s kiss emote for players, every 5 s. Spectators keep
-  /// the static background and the video stays paused.
-  void _replayKissIfPlayer() {
-    final controller = _kissController;
-    if (!_kissReady || controller == null || !controller.value.isInitialized) {
-      return;
-    }
-    if (!isPlayer) {
-      if (controller.value.isPlaying) unawaited(controller.pause());
-      return;
-    }
-    unawaited(controller.seekTo(Duration.zero).then((_) {
-      if (mounted) unawaited(controller.play());
-    }));
+  void _maybePlayCurrentResult() {
+    final result = currentResult;
+    final id = result?['round_id']?.toString();
+    if (id != null && id.isNotEmpty) _playResultVideoOnce(id);
   }
 
-  /// Board background: the kiss emote video for players, the static
-  /// picture for spectators (or while the video is still loading).
-  Widget _kissBackground() {
-    final controller = _kissController;
-    if (isPlayer &&
-        _kissReady &&
-        controller != null &&
-        controller.value.isInitialized) {
-      return FittedBox(
+  /// Keep the game board's static R2 artwork visible during betting.
+  Widget _kissBackground() => Image.network(
+        greedyGirlBackgroundUrl,
+        key: const Key('greedy-girl-mascot'),
         fit: BoxFit.cover,
-        child: SizedBox(
-          width: controller.value.size.width,
-          height: controller.value.size.height,
-          child: VideoPlayer(controller),
-        ),
+        alignment: Alignment.center,
+        filterQuality: FilterQuality.high,
+        errorBuilder: (_, _, _) => const SizedBox.shrink(),
       );
-    }
-    return Image.network(
-      greedyGirlBackgroundUrl,
-      key: const Key('greedy-girl-mascot'),
-      fit: BoxFit.cover,
-      alignment: Alignment.center,
-      filterQuality: FilterQuality.high,
-      // Offline: fall back to the purple gradient behind this layer.
-      errorBuilder: (_, _, _) => const SizedBox.shrink(),
-    );
-  }
 
   Future<void> _load({bool silent = false}) async {
     if (loadingState || drainingBetQueue || betQueue.isNotEmpty) return;
@@ -329,6 +305,7 @@ class _GreedyGirlScreenState extends State<GreedyGirlScreen> {
         selectedBet = parsed.first;
       }
     });
+    _maybePlayCurrentResult();
   }
 
   Future<void> _placeBet(String foodKey) async {
@@ -358,7 +335,6 @@ class _GreedyGirlScreenState extends State<GreedyGirlScreen> {
       queuedBets[foodKey] = (queuedBets[foodKey] ?? 0) + amount;
       queuedDebit += amount;
     });
-    _replayKissIfPlayer();
     widget.state.setCoinBalance(
       math.max(0, authoritativeWallet - queuedDebit).toInt(),
     );
@@ -965,40 +941,115 @@ class _GreedyGirlScreenState extends State<GreedyGirlScreen> {
         ? Map<String, dynamic>.from(result['food'] as Map)
         : const <String, dynamic>{};
     final win = currentPersonalWin;
+    final winners = result['top_winners'] is List
+        ? (result['top_winners'] as List).whereType<Map>().take(3).toList()
+        : const <Map>[];
+    final controller = _kissController;
+    // Keep the result card compact and let taps outside its bounds
+    // reach the live game board; do not dim or block the whole screen.
     return Container(
       alignment: Alignment.center,
-      color: const Color(0xFF160B2B).withValues(alpha: .25),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: <Color>[Color(0xFF8B7CFF), Color(0xFFFF6B7D)],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 250, maxHeight: 280),
+        child: Container(
+          padding: const EdgeInsets.all(9),
+          decoration: BoxDecoration(
+            color: const Color(0xF51E0D35),
+            border: Border.all(color: const Color(0xFF9C7BFF), width: 1.5),
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: const <BoxShadow>[
+              BoxShadow(color: Colors.black54, blurRadius: 14),
+            ],
           ),
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: const <BoxShadow>[
-            BoxShadow(color: Colors.black54, blurRadius: 14),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              win > 0 ? '⭐ YOU WIN ⭐' : 'RESULT',
-              style: const TextStyle(
-                color: Color(0xFF43131D),
-                fontWeight: FontWeight.w900,
-                fontSize: 15,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                win > 0 ? '⭐ YOU WIN ⭐' : 'RESULT',
+                style: const TextStyle(
+                  color: Color(0xFFF5D5FF),
+                  fontWeight: FontWeight.w900,
+                  fontSize: 14,
+                ),
               ),
-            ),
-            Text(
-              '${food['emoji'] ?? '🍽️'}  ×${food['multiplier'] ?? '-'}${win > 0 ? '  +${_compact(win)}' : ''}',
-              style: const TextStyle(
-                color: Color(0xFF301022),
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
+              const SizedBox(height: 5),
+              if (_kissReady && controller != null &&
+                  controller.value.isInitialized)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: SizedBox(
+                    width: 104,
+                    height: 92,
+                    child: FittedBox(
+                      fit: BoxFit.cover,
+                      child: SizedBox(
+                        width: controller.value.size.width,
+                        height: controller.value.size.height,
+                        child: VideoPlayer(controller),
+                      ),
+                    ),
+                  ),
+                )
+              else
+                Container(
+                  width: 104,
+                  height: 92,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF32145E),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.play_circle_outline,
+                      color: Color(0xFFBFA9FF), size: 30),
+                ),
+              const SizedBox(height: 5),
+              Text(
+                '${food['emoji'] ?? '🍽️'}  ×${food['multiplier'] ?? '-'}${win > 0 ? '  +${_compact(win)}' : ''}',
+                style: const TextStyle(
+                  color: Color(0xFFF5D5FF),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: 5),
+              const Text('TOP 3 WINNERS',
+                  style: TextStyle(color: Color(0xFF50D8FF),
+                      fontWeight: FontWeight.w900, fontSize: 11)),
+              const SizedBox(height: 3),
+              if (winners.isEmpty)
+                const Text('No winning bets',
+                    style: TextStyle(color: Colors.white70, fontSize: 10))
+              else
+                for (var i = 0; i < winners.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 1),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 19,
+                          child: Text('${i + 1}.',
+                              style: const TextStyle(color: Color(0xFFFFD76A),
+                                  fontWeight: FontWeight.w900, fontSize: 10)),
+                        ),
+                        Expanded(
+                          child: Text(
+                            (winners[i]['display_name'] ?? 'User').toString(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white,
+                                fontSize: 10, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        Text(
+                          '+${_compact(int.tryParse(winners[i]['winning_coins']?.toString() ?? '') ?? 0)}',
+                          style: const TextStyle(color: Color(0xFF8DFFB0),
+                              fontSize: 10, fontWeight: FontWeight.w800),
+                        ),
+                      ],
+                    ),
+                  ),
+            ],
+          ),
         ),
       ),
     );
