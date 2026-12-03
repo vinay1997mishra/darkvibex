@@ -28,12 +28,6 @@ enum H5Page {
 class H5Urls {
   const H5Urls._();
 
-  /// Cache-buster for H5 content. Bump when an H5 page or its assets
-  /// change so the WebView fetches the new version instead of a cached
-  /// copy (Vinay, 2026-12-03: Girls Party / Greedy Girl showed stale
-  /// pages with missing girls after the R2 paths were fixed).
-  static const String version = '20261207';
-
   static String get base => decodeHidden(kHiddenAssetBaseFragments);
 
   static String urlFor(H5Page page) {
@@ -46,7 +40,11 @@ class H5Urls {
       H5Page.greedyGirl => '/greedy-girl.html',
       H5Page.voice => '/engine/room.html',
     };
-    return '$b$path?v=$version';
+    // Fresh load every time: H5 lives on the backend (R2) and must update
+    // without a new APK. A timestamp makes each load a unique URL, so the
+    // WebView never serves a stale cached page (Vinay, 2026-12-03).
+    final String t = DateTime.now().millisecondsSinceEpoch.toString();
+    return '$b$path?t=$t';
   }
 
   static String titleFor(H5Page page) {
