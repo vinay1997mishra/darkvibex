@@ -3,9 +3,12 @@
 //
 // The content base is stored in fragments (see hidden_url.dart), Saaky-
 // style, so the backend address never shows in the app code.
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../app/app_state.dart';
 import '../core/hidden_url.dart';
 
 /// H5 pages the app can open.
@@ -29,7 +32,7 @@ class H5Urls {
   /// change so the WebView fetches the new version instead of a cached
   /// copy (Vinay, 2026-12-03: Girls Party / Greedy Girl showed stale
   /// pages with missing girls after the R2 paths were fixed).
-  static const String version = '20261203';
+  static const String version = '20261204';
 
   static String get base => decodeHidden(kHiddenAssetBaseFragments);
 
@@ -61,15 +64,23 @@ class H5Urls {
 /// A bare H5 WebView (no Scaffold/AppBar) for embedding in an overlay,
 /// e.g. a game panel over the live room. The full-screen route below
 /// reuses the same widget.
+///
+/// When [state] is given and the page is the Store, the page gets a
+/// `DvxStore` JS bridge so its buttons really buy / equip / send / show
+/// the bag through the app's backend (the H5 page never sees the backend
+/// address or the session itself). The bridge answers through
+/// `window.__dvxStoreResult({...})` in the page.
 class H5WebView extends StatefulWidget {
   const H5WebView({
     super.key,
     required this.page,
     this.onLoadError,
+    this.state,
   });
 
   final H5Page page;
   final VoidCallback? onLoadError;
+  final AppState? state;
 
   @override
   State<H5WebView> createState() => _H5WebViewState();
@@ -94,8 +105,172 @@ class _H5WebViewState extends State<H5WebView> {
             }
           },
         ),
-      )
-      ..loadRequest(Uri.parse(H5Urls.urlFor(widget.page)));
+      );
+    if (widget.page == H5Page.store && widget.state != null) {
+      _controller.addJavaScriptChannel(
+        'DvxStore',
+        onMessageReceived: (JavaScriptMessage message) {
+          _handleStoreMessage(message.message);
+        },
+      );
+    }
+    _controller.loadRequest(Uri.parse(H5Urls.urlFor(widget.page)));
+  }
+
+  void _storeResult(Map<String, dynamic> result) {
+    if (!mounted) return;
+    final String payload = jsonEncode(result);
+    _controller.runJavaScript('window.__dvxStoreResult && window.__dvxStoreResult($payload);');
+  }
+
+  Future<void> _handleStoreMessage(String raw) async {
+    final AppState? state = widget.state;
+    if (state == null) return;
+    late final Map<String, dynamic> msg;
+    try {
+      msg = jsonDecode(raw) as Map<String, dynamic>;
+    } catch (_) {
+      return;
+    }
+    final String req = (msg['req'] ?? '').toString();
+    final String action = (msg['action'] ?? '').toString();
+    final String itemId = (msg['item_id'] ?? '').toString();
+    final String itemName = (msg['item_name'] ?? '').toString();
+    try {
+      switch (action) {
+        case 'balance':
+          await state.refreshWallet(notify: false);
+          _storeResult(<String, dynamic>{'req': req, 'ok': true, 'coins': state.coins});
+        case 'bag':
+          final Map<String, dynamic>? res =
+              await state.backend.cosmetics(userId: state.userId);
+          final List<dynamic> owned = (res?['owned'] as List<dynamic>?) ?? <dynamic>[];
+          _storeResult(<String, dynamic>{'req': req, 'ok': true, 'owned': owned});
+        case 'purchase':
+          if (itemId.isEmpty) {
+            _storeResult(<String, dynamic>{'req': req, 'ok': false, 'error': 'no_item'});
+            return;
+          }
+          final Map<String, dynamic>? bought = await state.backend.purchaseCosmetic(
+            userId: state.userId,
+            itemId: itemId,
+          );
+          if (bought?['ok'] == true) {
+            await state.backend.equipCosmetic(userId: state.userId, itemId: itemId);
+            await state.refreshWallet(notify: false);
+            await state.refreshCosmetics(notify: false);
+            _storeResult(<String, dynamic>{
+              'req': req,
+              'ok': true,
+              'coins': state.coins,
+              'name': itemName,
+            });
+          } else {
+            final String error = (bought?['error'] ?? 'failed').toString();
+            if (error == 'already_owned') {
+              final Map<String, dynamic>? equipped = await state.backend.equipCosmetic(
+                userId: state.userId,
+                itemId: itemId,
+              );
+              await state.refreshCosmetics(notify: false);
+              _storeResult(<String, dynamic>{
+                'req': req,
+                'ok': equipped?['ok'] == true,
+                'error': equipped?['ok'] == true ? null : 'equip_failed',
+                'already_owned': true,
+                'coins': state.coins,
+                'name': itemName,
+              });
+            } else {
+              _storeResult(<String, dynamic>{
+                'req': req,
+                'ok': false,
+                'error': error,
+                'required_level': bought?['required_level'],
+                'coins': state.coins,
+                'name': itemName,
+              });
+            }
+          }
+        case 'send':
+          if (itemId.isEmpty) {
+            _storeResult(<String, dynamic>{'req': req, 'ok': false, 'error': 'no_item'});
+            return;
+          }
+          final String? recipient = await _askStoreRecipient(itemName);
+          if (recipient == null || recipient.isEmpty || !mounted) return;
+          if (recipient == state.userId || recipient == state.customVipId) {
+            _storeResult(<String, dynamic>{'req': req, 'ok': false, 'error': 'self_recipient'});
+            return;
+          }
+          final bool confirm = await _confirmStoreSend(itemName, recipient);
+          if (!confirm || !mounted) return;
+          final Map<String, dynamic>? sent = await state.backend.purchaseCosmetic(
+            userId: state.userId,
+            itemId: itemId,
+            recipientUserId: recipient,
+          );
+          await state.refreshWallet(notify: false);
+          _storeResult(<String, dynamic>{
+            'req': req,
+            'ok': sent?['ok'] == true,
+            'error': sent?['ok'] == true ? null : (sent?['error'] ?? 'failed').toString(),
+            'required_level': sent?['required_level'],
+            'coins': state.coins,
+            'recipient': recipient,
+            'name': itemName,
+          });
+      }
+    } catch (_) {
+      _storeResult(<String, dynamic>{'req': req, 'ok': false, 'error': 'failed'});
+    }
+  }
+
+  Future<String?> _askStoreRecipient(String itemName) async {
+    final TextEditingController controller = TextEditingController();
+    final String? recipient = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Send $itemName'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(labelText: 'Recipient DarkVibeX ID'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return recipient;
+  }
+
+  Future<bool> _confirmStoreSend(String itemName, String recipient) async {
+    final bool? confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Confirm gift'),
+        content: Text('Send $itemName to $recipient?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Send'),
+          ),
+        ],
+      ),
+    );
+    return confirm == true;
   }
 
   @override
@@ -113,10 +288,12 @@ class H5WebViewScreen extends StatefulWidget {
     super.key,
     required this.page,
     this.onLoadError,
+    this.state,
   });
 
   final H5Page page;
   final VoidCallback? onLoadError;
+  final AppState? state;
 
   @override
   State<H5WebViewScreen> createState() => _H5WebViewScreenState();
@@ -132,6 +309,7 @@ class _H5WebViewScreenState extends State<H5WebViewScreen> {
       body: H5WebView(
         page: widget.page,
         onLoadError: widget.onLoadError,
+        state: widget.state,
       ),
     );
   }

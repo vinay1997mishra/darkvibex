@@ -1065,7 +1065,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         }
         if (icon == Icons.shopping_bag_rounded) {
           await Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => const H5WebViewScreen(page: H5Page.store),
+            builder: (_) => H5WebViewScreen(page: H5Page.store, state: state),
           ));
           return;
         }
@@ -3190,7 +3190,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           ? () => Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
                   builder: (_) =>
-                      const H5WebViewScreen(page: H5Page.store),
+                      H5WebViewScreen(page: H5Page.store, state: widget.state),
                 ),
               )
           : null,

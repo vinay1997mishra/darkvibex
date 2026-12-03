@@ -550,7 +550,7 @@ class _PropsScreenState extends State<PropsScreen> {
                   .push(
                     MaterialPageRoute<void>(
                       builder: (_) =>
-                          const H5WebViewScreen(page: H5Page.store),
+                          H5WebViewScreen(page: H5Page.store, state: widget.state),
                     ),
                   )
                   .then((_) => _load()),
