@@ -1,11 +1,11 @@
-name: DarkVibeX Safe Base Check
+name: VybeD Safe Base Check
 
 on:
   pull_request:
   workflow_dispatch:
 
 concurrency:
-  group: darkvibex-policy-${{ github.ref }}
+  group: vybed-policy-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -20,9 +20,9 @@ jobs:
         run: node tools/check-no-legacy-hierarchy.mjs
       - name: Verify Android identity
         run: |
-          grep -q 'applicationId = "com.darkvibex.app"' apps/mobile/android/app/build.gradle.kts
-          grep -q 'namespace = "com.darkvibex.app"' apps/mobile/android/app/build.gradle.kts
-          grep -q 'android:label="DarkVibeX"' apps/mobile/android/app/src/main/AndroidManifest.xml
+          grep -q 'applicationId = "com.vybed.app"' apps/mobile/android/app/build.gradle.kts
+          grep -q 'namespace = "com.vybed.app"' apps/mobile/android/app/build.gradle.kts
+          grep -q 'android:label="VybeD"' apps/mobile/android/app/src/main/AndroidManifest.xml
 
       - name: Install Worker dependencies
         working-directory: apps/worker
