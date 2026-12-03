@@ -383,11 +383,8 @@ function placeBet(key){
   if (phase !== "betting"){ hint("Betting is closed — wait for the next round."); return; }
   const g = GIRLS.find(x => x.key === key);
   if (balance < selectedBet){ hint("Not enough coins for <b>" + fmtC(selectedBet) + "</b>."); return; }
-  if (SERVER){ serverBet(key); return; } hint("Game connection unavailable. Please reload."); return;
-  balance -= selectedBet;
-  myBets[key] = (myBets[key] || 0) + selectedBet;
-  refreshBalance(); refreshTiles(); renderRoundCoins();
-  hint("Bet <b>" + fmtC(selectedBet) + "</b> on <b>" + g.mult + "×</b>.");
+  serverBet(key);
+  return;
 }
 async function serverBet(key){
   const g = GIRLS.find(x => x.key === key);
@@ -406,14 +403,6 @@ async function serverBet(key){
 
 function setLucky(kind){
   hint("Lucky rounds are scheduled by the server.");
-  return;
-  if (phase !== "betting") return;
-  luckyMode = luckyMode === kind ? null : kind;
-  $("luckySilver").classList.toggle("on", luckyMode === "silver");
-  $("luckyGold").classList.toggle("on", luckyMode === "gold");
-  hint(luckyMode
-    ? "<b>" + (luckyMode === "gold" ? "GOLD" : "SILVER") + " LUCKY</b> on — all 4 girls in that group win at their multipliers."
-    : "Lucky off.");
 }
 $("luckySilver").addEventListener("click", () => setLucky("silver"));
 $("luckyGold").addEventListener("click", () => setLucky("gold"));
@@ -423,12 +412,9 @@ function startBetting(){
   phase = "betting"; remainMs = ROUND_MS; winnerKey = null; spunRoundId = 0;
   clearSpin();
   myBets = {}; renderRoundCoins();
-  /* demo: ~1 in 6 rounds is a lucky round */
-  luckyRound = (!SERVER && Math.random() < 0.17)
-    ? { kind: Math.random() < 0.5 ? "silver" : "gold" } : null;
+  luckyRound = null;
   $("timerCell").classList.remove("result");
-  $("phaseLab").textContent = luckyRound
-    ? (luckyRound.kind === "gold" ? "⭐ GOLD LUCKY round" : "⭐ SILVER LUCKY round") : "Betting open";
+  $("phaseLab").textContent = "Betting open";
   $("roundId").textContent = "#" + roundId;
   $("tPhase").textContent = "BETTING";
   refreshTiles();
