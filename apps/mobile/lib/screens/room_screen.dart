@@ -10604,7 +10604,10 @@ class _RoomScreenState extends State<RoomScreen>
                       ],
                     ),
                     Expanded(
-                      child: H5WebView(page: _overlayGamePage!),
+                      child: H5WebView(
+                        key: ValueKey(_overlayGamePage),
+                        page: _overlayGamePage!,
+                      ),
                     ),
                   ],
                 ),
