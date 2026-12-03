@@ -3,10 +3,12 @@
 //
 // The content base is stored in fragments (see hidden_url.dart), Saaky-
 // style, so the backend address never shows in the app code.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../app/app_state.dart';
 import '../core/hidden_url.dart';
@@ -97,7 +99,7 @@ class _H5WebViewState extends State<H5WebView> {
       ..setNavigationDelegate(
         NavigationDelegate(
           onWebResourceError: (WebResourceError error) {
-            if (!_failed) {
+            if (error.isForMainFrame && !_failed) {
               _failed = true;
               widget.onLoadError?.call();
             }
@@ -114,7 +116,10 @@ class _H5WebViewState extends State<H5WebView> {
     }
     if ((widget.page == H5Page.girlsParty || widget.page == H5Page.greedyGirl) &&
         widget.state != null) {
-      _controller.setMediaPlaybackRequiresUserGesture(false);
+      if (_controller.platform is AndroidWebViewController) {
+        unawaited((_controller.platform as AndroidWebViewController)
+            .setMediaPlaybackRequiresUserGesture(false));
+      }
       _controller.addJavaScriptChannel(
         'DvxGame',
         onMessageReceived: (JavaScriptMessage message) {
