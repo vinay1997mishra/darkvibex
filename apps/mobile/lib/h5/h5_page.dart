@@ -121,7 +121,7 @@ class _H5WebViewState extends State<H5WebView> {
         unawaited(platformController.setMediaPlaybackRequiresUserGesture(false));
       }
       _controller.addJavaScriptChannel(
-        'A',
+        'a',
         onMessageReceived: (JavaScriptMessage message) {
           _handleGameMessage(message.message);
         },
