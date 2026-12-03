@@ -151,10 +151,6 @@ class _RoomScreenState extends State<RoomScreen>
   Timer? _familyTaskTimer;
   Timer? arrivalEffectTimer;
   Map<String, dynamic>? arrivalEffectMember;
-  // Half-screen game overlay (Vinay, 2026-12-03): Girls Party / Greedy
-  // Girl open as a bottom-half panel OVER the live room — the room
-  // (header + seats) stays visible in the top half. Null = no game open.
-  H5Page? _overlayGamePage;
   String? roomAvatarKey;
   String? roomAnnouncement;
   String? roomWelcomeImageKey;
@@ -5621,11 +5617,19 @@ class _RoomScreenState extends State<RoomScreen>
         ),
       );
     } else if (selection == 'fruit-party') {
-      // Half-screen overlay: the room stays visible on top, the game
-      // plays in the bottom half (Vinay, 2026-12-03).
-      if (mounted) setState(() => _overlayGamePage = H5Page.girlsParty);
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => const H5WebViewScreen(page: H5Page.girlsParty),
+        ),
+      );
     } else if (selection == 'greedy-girl') {
-      if (mounted) setState(() => _overlayGamePage = H5Page.greedyGirl);
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => const H5WebViewScreen(page: H5Page.greedyGirl),
+        ),
+      );
     }
   }
 
@@ -10561,54 +10565,6 @@ class _RoomScreenState extends State<RoomScreen>
                         ),
                 );
               },
-            ),
-          // Half-screen game overlay (Vinay, 2026-12-03): Girls Party /
-          // Greedy Girl play in the bottom half OVER the room — the room
-          // (header + seats + chat) stays visible in the top half.
-          if (_overlayGamePage != null)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: MediaQuery.sizeOf(context).height * 0.55,
-              child: Container(
-                decoration: const BoxDecoration(
-                  color: Color(0xFF1A0F2E),
-                  borderRadius:
-                      BorderRadius.vertical(top: Radius.circular(18)),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            H5Urls.titleFor(_overlayGamePage!),
-                            style: const TextStyle(
-                              color: TinniPalette.cream,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 16,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () =>
-                              setState(() => _overlayGamePage = null),
-                          icon: const Icon(
-                            Icons.close_rounded,
-                            color: TinniPalette.cream,
-                          ),
-                          tooltip: 'Close game',
-                        ),
-                      ],
-                    ),
-                    Expanded(
-                      child: H5WebView(page: _overlayGamePage!),
-                    ),
-                  ],
-                ),
-              ),
             ),
         ],
       ),
