@@ -117,8 +117,7 @@ class _H5WebViewState extends State<H5WebView> {
     if ((widget.page == H5Page.girlsParty || widget.page == H5Page.greedyGirl) &&
         widget.state != null) {
       final platformController = _controller.platform;
-      if (platformController != null &&
-          platformController is AndroidWebViewController) {
+      if (platformController is AndroidWebViewController) {
         unawaited(platformController.setMediaPlaybackRequiresUserGesture(false));
       }
       _controller.addJavaScriptChannel(
