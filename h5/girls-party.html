@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Girls Party — DarkVibeX</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: transparent; color: #fff;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+    justify-content: flex-end;
+    background: transparent; }
+  .topbar { width: 100%; max-width: 560px; display: flex; align-items: center; gap: 10px;
+    padding: 8px 14px 4px; }
+  .logo { font-weight: 900; font-size: 22px; letter-spacing: .5px;
+    background: linear-gradient(90deg, #ffd76a, #ff9d2e); -webkit-background-clip: text;
+    background-clip: text; color: transparent; }
+  .logo small { display: block; font-size: 10px; letter-spacing: 3px; color: #d9b96a;
+    -webkit-text-fill-color: #d9b96a; font-weight: 700; }
+  .balance { margin-left: auto; text-align: right; }
+  .balance .b1 { background: rgba(0,0,0,.45); border: 1px solid #8a6d2f; border-radius: 999px;
+    padding: 6px 12px; font-weight: 800; color: #ffd76a; font-size: 14px; }
+  .balance .b2 { font-size: 11px; color: #d9b96a; margin-top: 3px; }
+  .balance .b2 b { color: #7dff9e; }
+  /* dollar coin — gold coin with a $ on it */
+  .coin-img { width: 20px; height: 20px; border-radius: 50%; object-fit: cover;
+    vertical-align: -4px; box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+  /* ---- game panel with chasing marquee lights ---- */
+  .panel-wrap { width: 100%; max-width: 560px; padding: 6px 12px 0; }
+  .panel { position: relative; border-radius: 20px; padding: 8px 10px 6px;
+    background: linear-gradient(180deg, #14532d 0%, #4a1f1f 55%, #3d2c05 100%);
+    border: 2px solid #ffd76a;
+    box-shadow: 0 0 0 4px rgba(255,215,106,.12), 0 14px 40px rgba(0,0,0,.55),
+      inset 0 1px 0 rgba(255,255,255,.25); }
+  .lights { position: absolute; inset: -7px; pointer-events: none; }
+  .lights i { position: absolute; width: 9px; height: 9px; border-radius: 50%;
+    background: #ffe9a8; box-shadow: 0 0 8px 2px rgba(255,215,106,.8); }
+  .lights i.dim { background: #2f9e5f; box-shadow: 0 0 4px 1px rgba(74,222,128,.7); }
+  .roundline { display: flex; justify-content: space-between; align-items: center;
+    padding: 0 4px 4px; font-size: 13px; color: #ffe9c4; font-weight: 700; }
+  .roundline b { color: #ffd76a; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .tile { position: relative; border-radius: 14px; overflow: hidden; cursor: pointer;
+    background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.04));
+    border: 2px solid rgba(255,255,255,.18); padding: 4px 3px 5px; text-align: center;
+    transition: transform .12s ease, border-color .12s ease; }
+  .tile:active { transform: scale(.96); }
+  .tile .face { width: 100%; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden;
+    background: radial-gradient(circle at 50% 30%, #fff3, transparent 70%), #0d2b18; }
+  .tile .face svg, .tile .face img { width: 100%; height: 100%; display: block; object-fit: cover; }
+  .tile .mx { font-size: 13px; font-weight: 900; color: #ffd76a; margin-top: 3px; }
+  .tile .mybet { position: absolute; top: 4px; right: 4px; background: #ffb52e; color: #2a1500;
+    font-size: 10px; font-weight: 900; border-radius: 999px; padding: 2px 7px;
+    box-shadow: 0 2px 6px rgba(0,0,0,.5); }
+  .tile.spin { border-color: #7dff9e; box-shadow: 0 0 0 2px #7dff9e, 0 0 24px rgba(125,255,158,.9), 0 0 40px rgba(125,255,158,.5); }
+  .tile.win { border-color: #ffd76a; box-shadow: 0 0 0 2px #ffd76a, 0 0 22px rgba(255,215,106,.7);
+    animation: winpop .5s ease; }
+  @keyframes winpop { 0% { transform: scale(1); } 40% { transform: scale(1.07); } 100% { transform: scale(1); } }
+  .tile.lucky-glow { border-color: #7dff9e; box-shadow: 0 0 14px rgba(125,255,158,.55); }
+  .timer-cell { border-radius: 14px; background: radial-gradient(circle at 50% 35%, #ffe9a8, #ffb52e 65%, #e08a00);
+    color: #4a2c00; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    border: 2px solid #fff2c0; box-shadow: inset 0 0 18px rgba(255,255,255,.55), 0 4px 16px rgba(0,0,0,.4); }
+  .timer-cell .t-num { font-size: clamp(34px, 11vw, 52px); font-weight: 900; line-height: 1; }
+  .timer-cell .t-lab { font-size: 11px; font-weight: 900; letter-spacing: 1px; margin-top: 2px; }
+  .timer-cell .t-phase { font-size: 11px; font-weight: 800; opacity: .85; }
+  .timer-cell.result { background: radial-gradient(circle at 50% 35%, #ffe2e2, #ff5d5d 65%, #c00); color: #4a0000;
+    border-color: #ffc0c0; box-shadow: inset 0 0 18px rgba(255,255,255,.55), 0 0 22px rgba(255,60,60,.7), 0 4px 16px rgba(0,0,0,.4); }
+  /* ---- lucky buttons ---- */
+  .luckyrow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+  .lucky { border: none; border-radius: 14px; padding: 8px 8px; font-weight: 900; font-size: 14px;
+    cursor: pointer; color: #2a1500;
+    background: linear-gradient(180deg, #fff3c4, #ffc93c 55%, #e79a00);
+    box-shadow: 0 4px 0 #8a5c00, 0 8px 18px rgba(0,0,0,.45), inset 0 1px 0 #fff; }
+  .lucky.silver { background: linear-gradient(180deg, #ffffff, #cfd6e4 55%, #9aa7bd); color: #1c2733;
+    box-shadow: 0 4px 0 #5c6b80, 0 8px 18px rgba(0,0,0,.45), inset 0 1px 0 #fff; }
+  .lucky small { display: block; font-size: 10px; font-weight: 700; opacity: .8; }
+  .lucky:disabled { filter: grayscale(.6) brightness(.8); }
+  .lucky.on { box-shadow: 0 0 0 2px #fff, 0 0 20px rgba(255,215,106,.8), 0 4px 0 #8a5c00; }
+  /* ---- bet chips ---- */
+  .chips { display: flex; gap: 6px; margin-top: 6px; overflow-x: auto; padding-bottom: 2px;
+    scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; border: none; border-radius: 999px; padding: 7px 13px; font-weight: 900;
+    font-size: 13px; color: #2a1500; cursor: pointer;
+    background: linear-gradient(180deg, #ffe9a8, #ffc93c);
+    box-shadow: 0 3px 0 #8a5c00, 0 5px 10px rgba(0,0,0,.4); }
+  .chip.sel { box-shadow: 0 0 0 2px #fff, 0 0 16px rgba(255,215,106,.9), 0 3px 0 #8a5c00; }
+  .hint { text-align: center; color: #e8d9b0; font-size: 12px; padding: 4px 4px 0; min-height: 16px; }
+  .hint b { color: #ffd76a; }
+  /* ---- results bar ---- */
+  .results { width: 100%; max-width: 560px; padding: 6px 14px 6px; }
+  .results h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: 2px; color: #d9b96a; }
+  .resbar { display: flex; gap: 6px; }
+  .res { flex: 1; border-radius: 10px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14);
+    padding: 4px 2px; text-align: center; font-size: 11px; font-weight: 800; color: #ffe9c4; }
+  .res b { display: block; color: #ffd76a; font-size: 13px; }
+  .res.empty { color: #6b7a5c; }
+  .note { width: 100%; max-width: 560px; text-align: center; color: #a89a6a; font-size: 11px;
+    padding: 10px 16px 18px; }
+  /* ---- result popup: compact + non-blocking (Flutter 6c7191c) ----
+     No dimming barrier, no full-screen pointer block: the board and
+     betting controls stay usable during the result phase. */
+  .popup { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    background: transparent; pointer-events: none; z-index: 50; padding: 16px; }
+  .popup.show { display: flex; }
+  .popbox { width: 100%; max-width: 264px; background: linear-gradient(180deg, #1a5c34, #3d1a05);
+    border: 1.5px solid #ffd76a; border-radius: 14px; padding: 8px; text-align: center;
+    box-shadow: 0 12px 32px rgba(0,0,0,.65); pointer-events: auto; }
+  .popbox h2 { margin: 0 0 4px; color: #ffd76a; font-size: 13px; }
+  .popbox .winface { width: 76px; height: 104px; margin: 6px auto 4px; border-radius: 8px;
+    overflow: hidden; border: 2px solid #ffd76a; }
+  .popbox .winface svg, .popbox .winface img { width: 100%; height: 100%; display: block; object-fit: cover; }
+  .popbox .winpay { font-size: 12px; font-weight: 900; color: #7dff9e; margin: 4px 0 6px; }
+  .popbox h3 { margin: 6px 0 6px; font-size: 10px; letter-spacing: 2px; color: #d9b96a; }
+  .top3 { text-align: left; }
+  .top3 .row { display: flex; justify-content: space-between; background: rgba(255,255,255,.07);
+    border-radius: 10px; padding: 6px 8px; margin-top: 6px; font-size: 10px; font-weight: 700; }
+  .top3 .row b { color: #ffd76a; }
+  .popbox .btn { margin-top: 8px; border: none; border-radius: 14px; padding: 8px 20px; font-size: 12px;
+    font-weight: 900; color: #2a1500; background: linear-gradient(180deg, #ffe08a, #ffb52e); cursor: pointer; }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="logo">GIRLS PARTY<small>DARKVIBEX</small></div>
+    <div class="balance">
+      <div class="b2">Profits Today: <b id="profit">+0</b></div>
+    </div>
+  </div>
+
+  <div class="panel-wrap">
+    <div class="panel" id="panel">
+      <div class="lights" id="lights"></div>
+      <div class="roundline"><span>Round <b id="roundId">#—</b></span><span id="phaseLab">Betting open</span><span><img class="coin-img" src="gold-coin.jpg" alt="" style="width:16px;height:16px;vertical-align:-3px"> <b id="roundCoins">0</b></span></div>
+      <div class="grid" id="grid"></div>
+      <div class="luckyrow">
+        <button class="lucky silver" id="luckySilver">🥈 SILVER LUCKY<small>first 4 girls all win</small></button>
+        <button class="lucky" id="luckyGold">🥇 GOLD LUCKY<small>last 4 girls all win</small></button>
+      </div>
+      <div class="chips" id="chips"></div>
+      <div class="hint" id="hint">Choose a coin amount, then tap a girl to place a bet.</div>
+    </div>
+  </div>
+
+  <div class="results">
+    <h3>LAST RESULTS</h3>
+    <div class="resbar" id="resbar"></div>
+  </div>
+
+  <div class="popup" id="popup">
+    <div class="popbox">
+      <h2 id="popTitle">🎉 Winner!</h2>
+      <div class="winface" id="popFace"></div>
+      <div id="popName" style="font-weight:900;font-size:18px"></div>
+      <div class="winpay" id="popPay"></div>
+      <h3>TOP 3 WINNERS</h3>
+      <div class="top3" id="top3"></div>
+      <button class="btn" id="popOk">OK</button>
+    </div>
+  </div>
+
+<script>
+"use strict";
+/* DarkVibeX Girls Party — H5. Rules match the live worker (index.js):
+   cycle = 25s betting + 3s result spin. Bets 5K..20M. 8 tiles, multipliers
+   5/5/5/5/10/15/25/45. Silver Lucky = first 4 win at their multipliers,
+   Gold Lucky = last 4 win. Winner never repeats the previous round.
+   Server mode: ?api=<origin>&user=<userId>&token=<session> polls
+   GET /api/games/fruit-party/round, /my-bets, /history and POSTs
+   /api/games/fruit-party/bet {user_id, fruit_key, amount, request_id}.
+   Without those params: local demo with the same rules. */
+const GIRLS = [
+  { key:"lemon",      hair:"#1a1a22", style:"long",   skin:"#f6c89f", dress:"#ff5d8f", mult:5  },
+  { key:"raspberry",  hair:"#6b3fa0", style:"bun",    skin:"#e8b48c", dress:"#b678ff", mult:5  },
+  { key:"kiwi",       hair:"#c98a2b", style:"bob",    skin:"#f2c49b", dress:"#37c978", mult:5  },
+  { key:"plum",       hair:"#22223a", style:"pony",   skin:"#d9a077", dress:"#8f7bff", mult:5  },
+  { key:"banana",     hair:"#e8b13c", style:"curly",  skin:"#f6c89f", dress:"#ffc93c", mult:10 },
+  { key:"strawberry", hair:"#c22e4a", style:"wavy",   skin:"#f2c49b", dress:"#ff4d6d", mult:15 },
+  { key:"watermelon", hair:"#2b4a1f", style:"braid",  skin:"#e8b48c", dress:"#2ecc71", mult:25 },
+  { key:"cherry",     hair:"#0f3d24", style:"long",   skin:"#f6c89f", dress:"#1faa59", mult:45 } /* 45x = GREEN girl */
+];
+const BET_AMOUNTS = [5000, 25000, 100000, 500000, 2000000, 10000000, 20000000];
+const ROUND_MS = 25000, RESULT_MS = 3000;
+const q = new URLSearchParams(location.search);
+const SERVER = q.get("api") && q.get("user") ? {
+  origin: q.get("api").replace(/\/+$/,""), user: q.get("user"), token: q.get("token") || ""
+} : null;
+
+let balance = 8000000, profitToday = 0;
+let selectedBet = 5000;
+let myBets = {};            // key -> amount (this round)
+/* total coins (same as the top balance) — shows where "playing" was */
+function renderRoundCoins(){
+  $("roundCoins").textContent = fmtC(balance);
+}
+let history = [];           // [{key, mult, round}] last 7
+/* Last Results stay saved below even after the game closes (Vinay,
+   2026-12-03): keep a device copy in localStorage, loaded on start. */
+const HIST_KEY = "dvx_girls_party_history";
+function saveHistory(){ try { localStorage.setItem(HIST_KEY, JSON.stringify(history)); } catch (e) {} }
+try {
+  const saved = JSON.parse(localStorage.getItem(HIST_KEY) || "[]");
+  if (Array.isArray(saved)) history = saved.filter(h => h && h.key).slice(0, 7);
+} catch (e) {}
+let roundId = 1, phase = "betting", remainMs = ROUND_MS;
+/* Rounds run 00:00-00:00, always (Vinay, 2026-12-03): at midnight the
+   round numbering restarts from Round 1. */
+let currentDay = new Date().toDateString();
+function nextRoundId(){
+  const d = new Date().toDateString();
+  if (d !== currentDay){ currentDay = d; return 1; }
+  return roundId + 1;
+}
+let prevWinnerKey = null, winnerKey = null;
+let luckyMode = null;       // null | "silver" | "gold"
+let luckyRound = null;      // {kind} when this round is a lucky round
+let roundTimer = null, clockTimer = null;
+let demoWinners = [];       // fake top-3 names for demo popup
+
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => (n < 0 ? "-" : "+") + Math.abs(n).toLocaleString("en-IN");
+const fmtC = (n) => n.toLocaleString("en-IN");
+const short = (n) => n >= 1e7 ? (n/1e7)+"Cr" : n >= 1e5 ? (n/1e5)+"L" : n >= 1e3 ? (n/1e3)+"K" : ""+n;
+
+/* ---- distinct girl faces (original SVG art) ---- */
+/* App wali asli ladkiyan — R2 photos (fruit-party/girls/), SVG drawing nahi.
+   Fruit -> app girl colour (vip_visual_assets.dart: fruitPartyGirlByFruitKey). */
+const GIRL_PHOTO = { lemon:"purple", raspberry:"blue", kiwi:"red", plum:"orange",
+  banana:"pink", strawberry:"gold", watermelon:"teal", cherry:"green" };
+function girlFace(g){
+  return '<img src="fruit-party/girls/' + (GIRL_PHOTO[g.key] || "purple") + '.jpg" alt="">';
+}
+
+/* ---- board ---- */
+function buildGrid(){
+  const grid = $("grid");
+  grid.innerHTML = "";
+  GIRLS.forEach((g, i) => {
+    if (i === 4){
+      const t = document.createElement("div");
+      t.className = "timer-cell"; t.id = "timerCell";
+      t.innerHTML = '<div class="t-num" id="tNum">25</div><div class="t-lab" id="tLab">SECONDS</div><div class="t-phase" id="tPhase">BETTING</div>';
+      grid.appendChild(t);
+    }
+    const d = document.createElement("div");
+    d.className = "tile"; d.dataset.key = g.key;
+    d.innerHTML = '<div class="face">' + girlFace(g) + '</div>' +
+      '<div class="mx">' + g.mult + '×</div>';
+    d.addEventListener("click", () => placeBet(g.key));
+    grid.appendChild(d);
+  });
+  const chips = $("chips");
+  chips.innerHTML = "";
+  BET_AMOUNTS.forEach(a => {
+    const b = document.createElement("button");
+    b.className = "chip" + (a === selectedBet ? " sel" : "");
+    b.textContent = short(a);
+    b.addEventListener("click", () => {
+      selectedBet = a;
+      document.querySelectorAll(".chip").forEach(c => c.classList.remove("sel"));
+      b.classList.add("sel");
+      hint("Bet amount <b>" + fmtC(a) + "</b> — tap a girl to bet.");
+    });
+    chips.appendChild(b);
+  });
+}
+function hint(html){ $("hint").innerHTML = html; }
+function refreshBalance(){
+  $("roundCoins").textContent = fmtC(balance);
+  $("profit").textContent = fmt(profitToday);
+}
+function refreshTiles(){
+  document.querySelectorAll(".tile").forEach(t => {
+    const key = t.dataset.key;
+    const bet = myBets[key] || 0;
+    let badge = t.querySelector(".mybet");
+    if (bet > 0){
+      if (!badge){ badge = document.createElement("div"); badge.className = "mybet"; t.appendChild(badge); }
+      badge.textContent = short(bet);
+    } else if (badge) badge.remove();
+    t.classList.toggle("win", winnerKey === key);
+    const lucky = luckyRound && ((luckyRound.kind === "silver" && GIRLS.slice(0,4).some(g => g.key === key)) ||
+      (luckyRound.kind === "gold" && GIRLS.slice(4).some(g => g.key === key)));
+    t.classList.toggle("lucky-glow", !!lucky);
+  });
+}
+function refreshResults(){
+  const bar = $("resbar");
+  bar.innerHTML = "";
+  for (let i = 0; i < 7; i++){
+    const h = history[i];
+    const d = document.createElement("div");
+    if (!h){ d.className = "res empty"; d.textContent = "—"; }
+    else {
+      const g = GIRLS.find(x => x.key === h.key);
+      d.className = "res";
+      d.innerHTML = "<b>" + g.mult + "×</b>";
+    }
+    bar.appendChild(d);
+  }
+}
+
+/* ---- marquee lights (chase continuously) ---- */
+let lightStep = 0;
+function buildLights(){
+  const box = $("lights");
+  const W = box.offsetWidth || 520, H = box.offsetHeight || 300;
+  box.innerHTML = "";
+  const pts = [];
+  const n = 26;
+  for (let i = 0; i < n; i++){
+    const t = i / n;
+    let x, y;
+    if (t < .25){ x = t/.25*W; y = 0; }
+    else if (t < .5){ x = W; y = (t-.25)/.25*H; }
+    else if (t < .75){ x = W - (t-.5)/.25*W; y = H; }
+    else { x = 0; y = H - (t-.75)/.25*H; }
+    const el = document.createElement("i");
+    el.style.left = (x - 4) + "px"; el.style.top = (y - 4) + "px";
+    box.appendChild(el); pts.push(el);
+  }
+  setInterval(() => {
+    lightStep = (lightStep + 1) % pts.length;
+    pts.forEach((el, i) => el.classList.toggle("dim", (i + lightStep) % 3 === 0));
+  }, 140);
+}
+
+/* ---- betting ---- */
+function requestId(){
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-";
+  let s = "";
+  for (let i = 0; i < 20; i++) s += chars[Math.floor(Math.random()*chars.length)];
+  return s;
+}
+async function serverCall(method, path, body){
+  const res = await fetch(SERVER.origin + path, {
+    method,
+    headers: { "Content-Type": "application/json",
+      "Authorization": SERVER.token ? "Bearer " + SERVER.token : "",
+      "X-User-Id": SERVER.user },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  return res.json().catch(() => ({}));
+}
+function placeBet(key){
+  if (phase !== "betting"){ hint("Betting is closed — wait for the next round."); return; }
+  const g = GIRLS.find(x => x.key === key);
+  if (balance < selectedBet){ hint("Not enough coins for <b>" + fmtC(selectedBet) + "</b>."); return; }
+  if (SERVER){ serverBet(key); return; }
+  balance -= selectedBet;
+  myBets[key] = (myBets[key] || 0) + selectedBet;
+  refreshBalance(); refreshTiles(); renderRoundCoins();
+  hint("Bet <b>" + fmtC(selectedBet) + "</b> on <b>" + g.mult + "×</b>.");
+}
+async function serverBet(key){
+  const g = GIRLS.find(x => x.key === key);
+  const r = await serverCall("POST", "/api/games/fruit-party/bet",
+    { user_id: SERVER.user, fruit_key: key, amount: selectedBet,
+      request_id: requestId(), compact_response: true });
+  if (r && r.ok !== false){
+    myBets[key] = (myBets[key] || 0) + selectedBet;
+    refreshTiles(); renderRoundCoins();
+    hint("Bet <b>" + fmtC(selectedBet) + "</b> on <b>" + g.mult + "×</b> placed.");
+    serverSyncBets();
+  } else {
+    hint("Bet failed: <b>" + (r && r.error ? r.error : "try again") + "</b>.");
+  }
+}
+function setLucky(kind){
+  if (phase !== "betting") return;
+  luckyMode = luckyMode === kind ? null : kind;
+  $("luckySilver").classList.toggle("on", luckyMode === "silver");
+  $("luckyGold").classList.toggle("on", luckyMode === "gold");
+  hint(luckyMode
+    ? "<b>" + (luckyMode === "gold" ? "GOLD" : "SILVER") + " LUCKY</b> on — all 4 girls in that group win at their multipliers."
+    : "Lucky off.");
+}
+$("luckySilver").addEventListener("click", () => setLucky("silver"));
+$("luckyGold").addEventListener("click", () => setLucky("gold"));
+
+/* ---- rounds ---- */
+function startBetting(){
+  phase = "betting"; remainMs = ROUND_MS; winnerKey = null;
+  clearSpin();
+  myBets = {}; renderRoundCoins();
+  /* demo: ~1 in 6 rounds is a lucky round */
+  luckyRound = (!SERVER && Math.random() < 0.17)
+    ? { kind: Math.random() < 0.5 ? "silver" : "gold" } : null;
+  $("timerCell").classList.remove("result");
+  $("phaseLab").textContent = luckyRound
+    ? (luckyRound.kind === "gold" ? "⭐ GOLD LUCKY round" : "⭐ SILVER LUCKY round") : "Betting open";
+  $("roundId").textContent = "#" + roundId;
+  $("tPhase").textContent = "BETTING";
+  refreshTiles();
+  hint("Choose a coin amount, then tap a girl to place a bet.");
+}
+function endBetting(){
+  phase = "result"; remainMs = RESULT_MS;
+  $("timerCell").classList.add("result");
+  $("phaseLab").textContent = "Opening…";
+  $("tPhase").textContent = "OPENING";
+  hint("Bets closed — opening the result…");
+  if (SERVER){ serverSyncRound(); return; }
+  /* demo winner: never repeats the previous round; in a Lucky round the
+     winner is one of the 4 lucky girls, so the spin light stops on a real winner */
+  let pool = GIRLS.filter(g => g.key !== prevWinnerKey);
+  if (luckyRound) pool = pool.filter(g => (luckyRound.kind === "silver" ? GIRLS.slice(0,4) : GIRLS.slice(4)).includes(g));
+  const w = pool[Math.floor(Math.random()*pool.length)];
+  winnerKey = w.key;
+  startSpin(w, RESULT_MS);
+  setTimeout(() => settleDemo(w), RESULT_MS);
+}
+/* ---- result spin: a green light hops fast across the girls, slows down and
+   rests on the winner in the last second of the result phase ---- */
+let spinGen = 0;
+function clearSpin(){
+  spinGen++;
+  document.querySelectorAll(".tile.spin").forEach(t => t.classList.remove("spin"));
+}
+function startSpin(w, spinMs){
+  const tiles = [...document.querySelectorAll(".tile")];
+  const winIdx = tiles.findIndex(t => t.dataset.key === w.key);
+  if (winIdx < 0 || tiles.length === 0) return;
+  const g = ++spinGen;
+  const budget = Math.max(900, spinMs - 1000); /* last 1s: light rests on the winner */
+  let n = 14;
+  while (n % tiles.length !== winIdx) n++;
+  const weights = [];
+  let sum = 0;
+  for (let i = 0; i < n; i++){ const wt = 1 + 3 * Math.pow(i / (n - 1), 2); weights.push(wt); sum += wt; }
+  let idx = 0, elapsed = 0;
+  tiles.forEach(t => t.classList.remove("spin"));
+  tiles[0].classList.add("spin");
+  for (let i = 0; i < n; i++){
+    elapsed += budget * weights[i] / sum;
+    setTimeout(() => {
+      if (g !== spinGen) return;
+      tiles.forEach(t => t.classList.remove("spin"));
+      idx = (idx + 1) % tiles.length;
+      tiles[idx].classList.add("spin");
+    }, elapsed);
+  }
+}
+function winningKeys(){
+  if (luckyRound){
+    return (luckyRound.kind === "silver" ? GIRLS.slice(0,4) : GIRLS.slice(4)).map(g => g.key);
+  }
+  return winnerKey ? [winnerKey] : [];
+}
+function settleDemo(w){
+  clearSpin();
+  let won = 0;
+  const winners = [];
+  for (const key of winningKeys()){
+    const g = GIRLS.find(x => x.key === key);
+    const bet = myBets[key] || 0;
+    if (bet > 0){ const pay = bet * g.mult; won += pay; winners.push({ mult: g.mult, bet, pay }); }
+  }
+  if (won > 0){ balance += won; profitToday += won; }
+  const lost = Object.entries(myBets).reduce((s,[k,a]) => s + (winningKeys().includes(k) ? 0 : a), 0);
+  profitToday -= lost;
+  prevWinnerKey = w.key;
+  history.unshift({ key: w.key, mult: w.mult, round: roundId });
+  history = history.slice(0, 7);
+  saveHistory();
+  refreshBalance(); refreshTiles(); refreshResults();
+  showPopup(w, won, winners);
+  setTimeout(() => { roundId = nextRoundId(); startBetting(); }, 1200);
+}
+// Result popup opens in the middle of the GAME screen (topbar -> LAST RESULTS),
+// not the middle of the whole phone screen.
+function centerPopupOnGame(){
+  const top = document.querySelector(".topbar").getBoundingClientRect().top;
+  const bot = document.querySelector(".results").getBoundingClientRect().bottom;
+  const p = $("popup");
+  p.style.top = Math.max(0, Math.round(top)) + "px";
+  p.style.height = Math.max(0, Math.round(bot - top)) + "px";
+  p.style.bottom = "auto";
+}
+function showPopup(w, won, winners){
+  $("popTitle").textContent = "🎉 " + w.mult + "× Wins!";
+  $("popFace").innerHTML = girlFace(w);
+  $("popName").textContent = w.mult + "×" + (w.mult === 45 ? " • GREEN GIRL" : "");
+  $("popPay").textContent = won > 0 ? "You won +" + fmtC(won) + " coins!" : "No win this round — try the next one!";
+  const names = ["Ravi","Ayaan","Priya","Vikram","Neha","Arjun"];
+  const rows = [];
+  const all = winners.slice().sort((a,b) => b.pay - a.pay);
+  for (let i = 0; i < 3; i++){
+    if (all[i]) rows.push({ name: "You", amt: all[i].pay });
+    else rows.push({ name: names[Math.floor(Math.random()*names.length)], amt: Math.floor(Math.random()*900000) + 50000 });
+  }
+  rows.sort((a,b) => b.amt - a.amt);
+  $("top3").innerHTML = rows.map((r,i) =>
+    '<div class="row"><span>' + (i+1) + ". " + r.name + '</span><b>+' + fmtC(r.amt) + '</b></div>').join("");
+  centerPopupOnGame();
+  $("popup").classList.add("show");
+}
+$("popOk").addEventListener("click", () => $("popup").classList.remove("show"));
+window.addEventListener("resize", () => { if ($("popup").classList.contains("show")) centerPopupOnGame(); });
+
+/* ---- server sync ---- */
+async function serverSyncRound(){
+  try {
+    const r = await serverCall("GET", "/api/games/fruit-party/round");
+    if (!r || !r.round) return;
+    const rd = r.round;
+    roundId = Number(rd.round_id) || roundId;
+    $("roundId").textContent = "#" + roundId;
+    if (rd.phase === "result_spin"){
+      phase = "result"; remainMs = Math.max(0, Number(rd.result_spin_remaining_ms) || 0);
+      $("timerCell").classList.add("result");
+      $("phaseLab").textContent = "Opening…"; $("tPhase").textContent = "OPENING";
+    } else {
+      if (phase !== "betting") startBetting();
+      remainMs = Math.max(0, Number(rd.remaining_ms) || 0);
+      $("phaseLab").textContent = "Betting open";
+    }
+  } catch (e) { /* keep local clock */ }
+}
+async function serverSyncBets(){
+  try {
+    const r = await serverCall("GET", "/api/games/fruit-party/my-bets");
+    if (r && r.my_bets) myBets = r.my_bets;
+    refreshTiles(); renderRoundCoins();
+  } catch (e) {}
+}
+async function serverSyncHistory(){
+  try {
+    const r = await serverCall("GET", "/api/games/fruit-party/history");
+    if (r && Array.isArray(r.history)){
+      history = r.history.map(h => ({ key: h.fruit_key, mult: (GIRLS.find(g => g.key === h.fruit_key) || {}).mult || 0, round: h.round_id }));
+      saveHistory();
+      refreshResults();
+    }
+  } catch (e) {}
+}
+
+/* ---- clock ---- */
+function tick(){
+  remainMs -= 250;
+  const sec = Math.max(0, Math.ceil(remainMs / 1000));
+  $("tNum").textContent = sec;
+  if (remainMs <= 0){
+    if (phase === "betting") endBetting();
+    else if (!SERVER){ /* demo settle already scheduled */ }
+  }
+}
+
+buildGrid();
+buildLights();
+refreshBalance(); refreshResults(); refreshTiles();
+startBetting();
+clockTimer = setInterval(tick, 250);
+if (SERVER){
+  roundTimer = setInterval(() => { serverSyncRound(); serverSyncBets(); serverSyncHistory(); }, 3000);
+  serverSyncRound(); serverSyncBets(); serverSyncHistory();
+}
+/* ---- games run separately, never together (Mr. Wrong, 2026-12-03) ----
+   When this page is hidden/unloaded (user switches to the other game or
+   closes the overlay), stop every timer and poll so this game fully stops. */
+window.addEventListener("pagehide", () => { clearInterval(clockTimer); clearInterval(roundTimer); });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { clearInterval(clockTimer); clearInterval(roundTimer); }
+});
+window.addEventListener("resize", buildLights);
+</script>
+</body>
+</html>
