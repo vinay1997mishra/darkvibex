@@ -390,21 +390,23 @@ function placeBet(key){
   hint("Bet <b>" + fmtC(selectedBet) + "</b> on <b>" + g.mult + "×</b>.");
 }
 async function serverBet(key){
-  try {
   const g = GIRLS.find(x => x.key === key);
-  const r = await serverCall("POST", "/api/games/fruit-party/bet",
-    { user_id: SERVER.user, fruit_key: key, amount: selectedBet,
-      request_id: requestId(), compact_response: true });
-  if (r && r.ok !== false){
+  try {
+    const r = await serverCall("POST", "/api/games/fruit-party/bet",
+      { fruit_key: key, amount: selectedBet, request_id: requestId() });
     myBets[key] = (myBets[key] || 0) + selectedBet;
     refreshTiles(); renderRoundCoins();
     hint("Bet <b>" + fmtC(selectedBet) + "</b> on <b>" + g.mult + "×</b> placed.");
     serverSyncBets();
-  } else {
-    hint("Bet failed: <b>" + (r && r.error ? r.error : "try again") + "</b>.");
+  } catch (e) {
+    hint("Bet was not confirmed. Check My Bets before trying again.");
+    serverSyncBets();
   }
 }
+
 function setLucky(kind){
+  hint("Lucky rounds are scheduled by the server.");
+  return;
   if (phase !== "betting") return;
   luckyMode = luckyMode === kind ? null : kind;
   $("luckySilver").classList.toggle("on", luckyMode === "silver");
@@ -437,16 +439,9 @@ function endBetting(){
   $("timerCell").classList.add("result");
   $("phaseLab").textContent = "Opening…";
   $("tPhase").textContent = "OPENING";
-  hint("Bets closed — opening the result…");
-  if (SERVER){ serverSyncRound(); return; } hint("Game connection unavailable. Please reload."); return;
-  /* demo winner: never repeats the previous round; in a Lucky round the
-     winner is one of the 4 lucky girls, so the spin light stops on a real winner */
-  let pool = GIRLS.filter(g => g.key !== prevWinnerKey);
-  if (luckyRound) pool = pool.filter(g => (luckyRound.kind === "silver" ? GIRLS.slice(0,4) : GIRLS.slice(4)).includes(g));
-  const w = pool[Math.floor(Math.random()*pool.length)];
-  winnerKey = w.key;
-  startSpin(w, RESULT_MS);
-  setTimeout(() => settleDemo(w), RESULT_MS);
+  hint("Bets closed — waiting for the server result…");
+  serverSyncRound();
+  serverSyncHistory();
 }
 /* ---- result spin: a green light hops fast across the girls, slows down and
    rests on the winner in the last second of the result phase ---- */
@@ -484,26 +479,6 @@ function winningKeys(){
     return (luckyRound.kind === "silver" ? GIRLS.slice(0,4) : GIRLS.slice(4)).map(g => g.key);
   }
   return winnerKey ? [winnerKey] : [];
-}
-function settleDemo(w){
-  clearSpin();
-  let won = 0;
-  const winners = [];
-  for (const key of winningKeys()){
-    const g = GIRLS.find(x => x.key === key);
-    const bet = myBets[key] || 0;
-    if (bet > 0){ const pay = bet * g.mult; won += pay; winners.push({ mult: g.mult, bet, pay }); }
-  }
-  if (won > 0){ balance += won; profitToday += won; }
-  const lost = Object.entries(myBets).reduce((s,[k,a]) => s + (winningKeys().includes(k) ? 0 : a), 0);
-  profitToday -= lost;
-  prevWinnerKey = w.key;
-  history.unshift({ key: w.key, mult: w.mult, round: roundId });
-  history = history.slice(0, 7);
-  saveHistory();
-  refreshBalance(); refreshTiles(); refreshResults();
-  showPopup(w, won, winners);
-  setTimeout(() => { roundId = nextRoundId(); startBetting(); }, 1200);
 }
 // Result popup opens in the middle of the GAME screen (topbar -> LAST RESULTS),
 // not the middle of the whole phone screen.
