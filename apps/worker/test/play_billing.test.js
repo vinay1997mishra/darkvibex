@@ -416,7 +416,7 @@ test("refund webhook revokes coins, permanently bans, and is idempotent", async 
 
   const cancelBody = rtdnBody({
     version: "1.0",
-    packageName: "com.darkvibex.app",
+    packageName: "com.vybed.app",
     eventTimeMillis: String(Date.now()),
     oneTimeProductNotification: { version: "1.0", notificationType: 2, purchaseToken: "tok-refund", sku: "coins_8000000" },
   });
@@ -519,7 +519,7 @@ test("refund webhook reverses the referral dollars for that purchase", async () 
 
   const cancelBody = rtdnBody({
     version: "1.0",
-    packageName: "com.darkvibex.app",
+    packageName: "com.vybed.app",
     eventTimeMillis: String(Date.now()),
     oneTimeProductNotification: { version: "1.0", notificationType: 2, purchaseToken: "tok-invite-refund", sku: "coins_40000000" },
   });
@@ -548,7 +548,7 @@ test("voided one-time purchase also revokes and bans", async () => {
   assert.equal(coins(fx, "buyer-1"), 32000000);
   const voidedBody = rtdnBody({
     version: "1.0",
-    packageName: "com.darkvibex.app",
+    packageName: "com.vybed.app",
     eventTimeMillis: String(Date.now()),
     voidedPurchaseNotification: { purchaseToken: "tok-voided", orderId: "GPA.test-order", productType: 2, refundType: 1 },
   });
@@ -579,7 +579,7 @@ test("webhook rejects a bad OIDC token and acks test notifications", async () =>
   assert.equal(noAuth.status, 401);
 
   const testNote = await fx.call(WEBHOOK_PATH, {
-    method: "POST", body: rtdnBody({ version: "1.0", packageName: "com.darkvibex.app", testNotification: { version: "1.0" } }), headers: { authorization: OIDC_BEARER },
+    method: "POST", body: rtdnBody({ version: "1.0", packageName: "com.vybed.app", testNotification: { version: "1.0" } }), headers: { authorization: OIDC_BEARER },
   });
   assert.equal(testNote.status, 200, JSON.stringify(testNote.body));
   assert.equal(testNote.body.ok, true);
@@ -590,7 +590,7 @@ test("webhook rejects a bad OIDC token and acks test notifications", async () =>
     method: "POST",
     body: rtdnBody({
       version: "1.0",
-      packageName: "com.darkvibex.app",
+      packageName: "com.vybed.app",
       oneTimeProductNotification: { version: "1.0", notificationType: 1, purchaseToken: "tok-app", sku: "coins_8000000" },
     }),
     headers: { authorization: OIDC_BEARER },
@@ -689,7 +689,7 @@ test("refund revoke of a fully-spent wallet bans without going negative", async 
     method: "POST",
     body: rtdnBody({
       version: "1.0",
-      packageName: "com.darkvibex.app",
+      packageName: "com.vybed.app",
       oneTimeProductNotification: { version: "1.0", notificationType: 2, purchaseToken: "tok-spent", sku: "coins_8000000" },
     }),
     headers: { authorization: OIDC_BEARER },

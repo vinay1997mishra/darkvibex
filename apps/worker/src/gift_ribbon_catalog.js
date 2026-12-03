@@ -1,4 +1,4 @@
-// DarkVibeX — Gift Ribbon Catalog (VIP gift banner, VIP1-18)
+// VybeD — Gift Ribbon Catalog (VIP gift banner, VIP1-18)
 //
 // The gift ribbon is the banner shown in the room when a VIP sends a
 // gift. It was the one missing VIP cosmetic (no "ribbon" kind in

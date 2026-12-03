@@ -1,4 +1,4 @@
-// DarkVibeX — Message Backup Retention (45 days, last 100 kept)
+// VybeD — Message Backup Retention (45 days, last 100 kept)
 //
 // Message backup rule (Vinay, 2026-11-19): "Msg ka backup rahega 45
 // days ka baaki app me hi save hoga app delete hoga to old msg delete

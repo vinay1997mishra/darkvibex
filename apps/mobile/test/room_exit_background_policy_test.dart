@@ -25,8 +25,8 @@ void main() {
 
   test('Android room foreground service cannot outlive a closed app task', () {
     final service = File(
-      'android/app/src/main/kotlin/com/darkvibex/app/'
-      'DarkVibeXRoomForegroundService.kt',
+      'android/app/src/main/kotlin/com/vybed/app/'
+      'VybeDRoomForegroundService.kt',
     ).readAsStringSync();
     final manifest =
         File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
@@ -41,8 +41,8 @@ void main() {
     final manifest =
         File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
     final messaging = File(
-      'android/app/src/main/kotlin/com/darkvibex/app/'
-      'DarkVibeXMessagingService.kt',
+      'android/app/src/main/kotlin/com/vybed/app/'
+      'VybeDMessagingService.kt',
     ).readAsStringSync();
 
     expect(manifest, contains('com.google.firebase.MESSAGING_EVENT'));

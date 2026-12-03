@@ -1,8 +1,8 @@
-# DarkVibeX Safe Base Contract
+# VybeD Safe Base Contract
 
 ## Identity
-- App name: DarkVibeX
-- Working Android application id: `com.darkvibex.app`
+- App name: VybeD
+- Working Android application id: `com.vybed.app`
 - Worker name: `darkvibex-api`
 - D1 database: `darkvibex-db`
 - R2 bucket: `darkvibex-files`
@@ -20,7 +20,7 @@ The migration may reuse the proven Tinni Star architecture for:
 - owner configuration
 
 ## Permanently excluded legacy hierarchy
-DarkVibeX must not contain the old Agency, BD, or Host business hierarchy.
+VybeD must not contain the old Agency, BD, or Host business hierarchy.
 
 Removal means:
 - no role enum/value

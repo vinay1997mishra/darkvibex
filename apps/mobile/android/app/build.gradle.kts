@@ -19,7 +19,7 @@ val hasReleaseSigning = listOf(
 ).all { !it.isNullOrBlank() }
 
 extensions.configure<ApplicationExtension> {
-    namespace = "com.darkvibex.app"
+    namespace = "com.vybed.app"
     // Android 17 (API 37) compile-time support.
     compileSdk = 37
 
@@ -29,7 +29,7 @@ extensions.configure<ApplicationExtension> {
     }
 
     defaultConfig {
-        applicationId = "com.darkvibex.app"
+        applicationId = "com.vybed.app"
         // model_viewer_plus requires Android API 24; keep the SDK floor explicit.
         minSdk = maxOf(flutter.minSdkVersion, 24)
         // Opt in to Android 17 behavior changes after the API 37 compatibility audit.

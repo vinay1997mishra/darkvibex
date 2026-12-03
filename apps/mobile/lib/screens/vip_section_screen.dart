@@ -1,9 +1,9 @@
-// DarkVibeX — VIP Section Screen (black + gold + purple, no brown)
+// VybeD — VIP Section Screen (black + gold + purple, no brown)
 // Modelled on the reference SVIP screen the user uploaded (dark + gold,
 // ornate gold, level tabs, animal emblem on a pedestal, progress bar,
 // "VIP Identity" grid, "Exclusive Privileges" grid, recharge banner,
-// optional WIN banner). Adapted to DarkVibeX: VIP1-18, DarkVibeX animals,
-// DarkVibeX privileges from VipPolicy. NO brown anywhere: backgrounds are
+// optional WIN banner). Adapted to VybeD: VIP1-18, VybeD animals,
+// VybeD privileges from VipPolicy. NO brown anywhere: backgrounds are
 // black / near-black, gold is the main accent and purple is the second
 // accent (emblem gradients, progress fill, selected-tab glow, unlocked
 // card highlights). No brown anywhere.
@@ -31,7 +31,7 @@ import '../vip/vip_policy.dart';
 import '../vip/vip_visual_assets.dart';
 import '../widgets/vip_tag_image.dart';
 
-/// One animal (or crown) emblem per VIP level, from the DarkVibeX
+/// One animal (or crown) emblem per VIP level, from the VybeD
 /// vehicle-entry animal list. VIP1-4 have no animal vehicle, so they use
 /// a gold crown. The emoji is only the fallback label — the emblem shows
 /// the level's real animal frame still from R2.
@@ -944,7 +944,7 @@ const List<_PrivilegeItem> _privilegeItems = <_PrivilegeItem>[
     icon: Icons.image_rounded,
     minLevel: 17,
   ),
-  // EXP boost EXISTS in DarkVibeX (worker expBoostForLevel: 1.1x at VIP1,
+  // EXP boost EXISTS in VybeD (worker expBoostForLevel: 1.1x at VIP1,
   // 1.2x at VIP5, 1.4x at VIP11, 1.5x at VIP16). "More Profile Background"
   // has no matching entry and is NOT shown.
   _PrivilegeItem(

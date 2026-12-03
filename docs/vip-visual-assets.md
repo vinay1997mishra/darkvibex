@@ -97,7 +97,7 @@ animations).
 ^2.2.0** (`apps/mobile/pubspec.yaml`). The 14 frame videos were
 converted from the transparent WebMs to VAP v1 MP4s
 (`vap/vip<N>-<animal>.mp4` on R2, ~39.9 MB total) with
-`~/workspace/darkvibex-vip-section/alpha-video/webm_to_vap.py`:
+`~/workspace/vybed-vip-section/alpha-video/webm_to_vap.py`:
 ffmpeg decodes the WebM with `-c:v libvpx-vp9` (the native VP9 decoder
 drops alpha), splits the stream, extracts the alpha with
 `alphaextract`, and stacks the halves side by side — **alpha mask on
@@ -107,7 +107,7 @@ the LEFT half, RGB on the RIGHT half** of each frame — encoded
 splitting the halves, reconstructing RGBA, and comparing it against
 the source WebM frame (RGB/alpha mean abs diff ~1-2, centre alpha
 matches the source) plus red/dark composites in
-`~/workspace/darkvibex-vip-section/verify-2026-11-18/vap-vip<N>-*.jpg`.
+`~/workspace/vybed-vip-section/verify-2026-11-18/vap-vip<N>-*.jpg`.
 
 **Playback** (`apps/mobile/lib/widgets/vip_frame_alpha_video.dart`,
 `VipFrameAlphaVideo`): `VapPlayerController.networkUrl(url, options:
@@ -145,7 +145,7 @@ a real Android device — VAP does not render on the iOS simulator):**
 **Pending Vinay's go-ahead:** upload the 14 transparent PNG stills to
 R2 under `frames/vip<N>-<animal>-transparent.png` (Content-Type
 `image/png`). They already exist locally in
-`~/workspace/darkvibex-vip-section/final-frames/`. Only VIP13's still
+`~/workspace/vybed-vip-section/final-frames/`. Only VIP13's still
 is on R2 so far. Until the other 13 are on R2, the frame still URLs
 404 and `VipAnimatedFrame` falls back to its painted ring — the wiring
 is in place, the images are not. (The VAP videos ARE on R2, but the

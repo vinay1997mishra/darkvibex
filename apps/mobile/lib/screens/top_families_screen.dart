@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'package:darkvibex/app/app_state.dart';
-import 'package:darkvibex/infra/backend_api.dart';
-import 'package:darkvibex/ui/tinni_style.dart';
-import 'package:darkvibex/widgets/ranking_shield.dart';
-import 'package:darkvibex/screens/create_family_screen.dart';
-import 'package:darkvibex/screens/family_join_screen.dart';
+import 'package:vybed/app/app_state.dart';
+import 'package:vybed/infra/backend_api.dart';
+import 'package:vybed/ui/tinni_style.dart';
+import 'package:vybed/widgets/ranking_shield.dart';
+import 'package:vybed/screens/create_family_screen.dart';
+import 'package:vybed/screens/family_join_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Top Families of the Month (Mr. Wrong, 2026-11-24 — approved v9 design

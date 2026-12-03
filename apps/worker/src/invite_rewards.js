@@ -186,7 +186,7 @@ export async function bindInvitationCode(db, {
     };
   }
 
-  // DarkVibeX public profile IDs are unique, so the inviter's public ID is
+  // VybeD public profile IDs are unique, so the inviter's public ID is
   // also the invitation code. This avoids a second identity/code system.
   const inviter = await db.prepare(
     "SELECT id,public_id,display_name,avatar_key,coins FROM users WHERE public_id=? LIMIT 1"

@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../app/app_state.dart';
 import '../h5/h5_page.dart';
-import '../i18n/darkvibex_localization.dart';
+import '../i18n/vybed_localization.dart';
 import 'app_settings_screen.dart';
 import 'invite_share_screen.dart';
 import 'recharge_screen.dart';
@@ -1074,7 +1074,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           builder: (dialogContext) => AlertDialog(
             title: Text(title),
             content: Text(
-              '$subtitle is not connected to the current DarkVibeX server yet.',
+              '$subtitle is not connected to the current VybeD server yet.',
             ),
             actions: [
               TextButton(
@@ -3349,7 +3349,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                     bottom: h * .055,
                     width: w * .30,
                     child: _intimacyIdentityLabel(
-                      name: ownName.isEmpty ? 'DarkVibeX User' : ownName,
+                      name: ownName.isEmpty ? 'VybeD User' : ownName,
                       id: ownPublicId,
                       versus: false,
                     ),

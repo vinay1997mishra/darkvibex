@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../app/app_state.dart';
-import '../i18n/darkvibex_localization.dart';
+import '../i18n/vybed_localization.dart';
 import '../ui/tinni_style.dart';
 import 'legal_policy_screen.dart';
 import 'reset_password_screen.dart';
@@ -48,7 +48,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final savedName = state.displayName.trim();
     if (_nameController.text.trim().isEmpty &&
         savedName.isNotEmpty &&
-        savedName != 'DarkVibeX User') {
+        savedName != 'VybeD User') {
       _nameController.text = savedName;
     }
     final savedDob = DateTime.tryParse(state.dateOfBirth?.trim() ?? '');
@@ -284,7 +284,7 @@ class _LoginScreenState extends State<LoginScreen> {
               obscureText: true,
               autofillHints: const [AutofillHints.password],
               decoration: const InputDecoration(
-                labelText: 'DarkVibeX Password',
+                labelText: 'VybeD Password',
               ),
             ),
           ],
@@ -333,7 +333,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     if (!email.contains('@') || password.isEmpty) {
-      _notice('Enter your email and DarkVibeX password.');
+      _notice('Enter your email and VybeD password.');
       return;
     }
     final ok = await state.signInWithEmail(email: email, password: password);
@@ -449,7 +449,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final password = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Create DarkVibeX Password'),
+        title: const Text('Create VybeD Password'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -528,7 +528,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Column(
                     children: [
                       const Text(
-                        'DarkVibeX',
+                        'VybeD',
                         style: TextStyle(
                           color: TinniPalette.gold,
                           fontSize: 32,
@@ -755,7 +755,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           label: Text(
                             _emailSignupDraft
                                 ? 'Continue to Email Sign-up'
-                                : 'Save Profile & Enter DarkVibeX',
+                                : 'Save Profile & Enter VybeD',
                           ),
                         ),
                       ),
@@ -853,7 +853,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ],
                       const SizedBox(height: 18),
                       const Text(
-                        'By continuing, you agree to use DarkVibeX responsibly.',
+                        'By continuing, you agree to use VybeD responsibly.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: TinniPalette.muted,

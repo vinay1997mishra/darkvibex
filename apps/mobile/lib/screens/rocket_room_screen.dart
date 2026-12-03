@@ -1,20 +1,20 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:darkvibex/app/app_state.dart';
-import 'package:darkvibex/infra/backend_api.dart';
-import 'package:darkvibex/screens/room_gift_ranking_screen.dart';
-import 'package:darkvibex/ui/tinni_style.dart';
-import 'package:darkvibex/utils/rocket_progress.dart';
-import 'package:darkvibex/utils/rocket_top_rewards.dart';
-import 'package:darkvibex/vip/vip_visual_assets.dart';
-import 'package:darkvibex/widgets/room_floating_logos.dart';
+import 'package:vybed/app/app_state.dart';
+import 'package:vybed/infra/backend_api.dart';
+import 'package:vybed/screens/room_gift_ranking_screen.dart';
+import 'package:vybed/ui/tinni_style.dart';
+import 'package:vybed/utils/rocket_progress.dart';
+import 'package:vybed/utils/rocket_top_rewards.dart';
+import 'package:vybed/vip/vip_visual_assets.dart';
+import 'package:vybed/widgets/room_floating_logos.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Rocket Room Page — full-screen Rocket view for a room.
 ///
 /// Layout follows the approved v5 preview
-/// (~/workspace/darkvibex-vip-section/rocket-room-compare/darkvibex-rocket-room-page-v5.jpg):
+/// (~/workspace/vybed-vip-section/rocket-room-compare/vybed-rocket-room-page-v5.jpg):
 /// room header, mic seats, left level ladder Lv.1-18, centre rocket on a
 /// glowing launch pad with a countdown timer, right vertical progress bar,
 /// Top 1/2/3 gifters with rank badges, bottom tabs (Top 1 / Top 2 / Top 3 /
@@ -398,7 +398,7 @@ class _RocketRoomPageState extends State<RocketRoomPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'DarkVibeX • ${widget.roomName}',
+                  'VybeD • ${widget.roomName}',
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 18,

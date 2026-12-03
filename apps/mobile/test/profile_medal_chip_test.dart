@@ -1,4 +1,4 @@
-import 'package:darkvibex/widgets/level_medal.dart';
+import 'package:vybed/widgets/level_medal.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 

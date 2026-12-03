@@ -38,7 +38,7 @@ void main() {
       const MaterialApp(
         home: Scaffold(
           body: VehicleEntryEffect(
-            displayName: 'DarkVibeX Member',
+            displayName: 'VybeD Member',
             level: 6,
             vehicleId: 'vehicle_neon_comet',
             vehicleLabel: 'NEON COMET GT',
@@ -50,6 +50,6 @@ void main() {
 
     expect(find.text('LEVEL 6'), findsOneWidget);
     expect(find.text('NEON COMET GT'), findsOneWidget);
-    expect(find.text('DarkVibeX Member'), findsOneWidget);
+    expect(find.text('VybeD Member'), findsOneWidget);
   });
 }

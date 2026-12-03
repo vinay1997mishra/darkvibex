@@ -1,8 +1,8 @@
 import 'dart:io';
 
-import 'package:darkvibex/infra/backend_api.dart';
-import 'package:darkvibex/screens/rocket_room_screen.dart';
-import 'package:darkvibex/utils/rocket_top_rewards.dart';
+import 'package:vybed/infra/backend_api.dart';
+import 'package:vybed/screens/rocket_room_screen.dart';
+import 'package:vybed/utils/rocket_top_rewards.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -191,7 +191,7 @@ void main() {
 
       // Header + room total (42.0M lifetime gifts -> current level 6).
       expect(find.byKey(const Key('rocket-room-page')), findsOneWidget);
-      expect(find.text('DarkVibeX • Music Room'), findsOneWidget);
+      expect(find.text('VybeD • Music Room'), findsOneWidget);
       expect(find.text('ID 766793'), findsOneWidget);
       expect(find.byKey(const Key('rocket-room-total')), findsOneWidget);
       // Realistic gold trophy image, same size as the old flat icon.

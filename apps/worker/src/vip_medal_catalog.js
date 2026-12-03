@@ -1,4 +1,4 @@
-// DarkVibeX — VIP Medal Catalog (animal shield medals, VIP1-4)
+// VybeD — VIP Medal Catalog (animal shield medals, VIP1-4)
 //
 // One shield medal image per VIP level 1-4: a black shield with a gold
 // border, the level animal in the centre, the level's gems, and a gold

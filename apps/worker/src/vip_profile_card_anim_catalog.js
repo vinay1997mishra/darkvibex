@@ -1,4 +1,4 @@
-// DarkVibeX — VIP Profile Card Animation Catalog (v4, VIP4-18)
+// VybeD — VIP Profile Card Animation Catalog (v4, VIP4-18)
 //
 // One animated profile card per VIP level 4-18. Each animation is a
 // 5-second MP4 (832x896 canvas, wide horizontal frame content inside)

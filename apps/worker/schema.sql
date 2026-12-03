@@ -421,7 +421,7 @@ CREATE INDEX IF NOT EXISTS idx_room_followers_room
   ON room_followers(room_id);
 
 
--- Tinnistar-style social surfaces used by DarkVibeX.
+-- Tinnistar-style social surfaces used by VybeD.
 CREATE TABLE IF NOT EXISTS official_notices (
   id TEXT PRIMARY KEY,
   title TEXT NOT NULL,
@@ -545,7 +545,7 @@ CREATE INDEX IF NOT EXISTS idx_direct_calls_caller_state
   ON direct_calls(caller_user_id,state,created_at DESC);
 
 -- Invite & Share direct-referral commission.
--- Invitation code is the inviter's unique DarkVibeX public user ID.
+-- Invitation code is the inviter's unique VybeD public user ID.
 CREATE TABLE IF NOT EXISTS invite_bindings (
   invitee_user_id TEXT PRIMARY KEY,
   inviter_user_id TEXT NOT NULL,

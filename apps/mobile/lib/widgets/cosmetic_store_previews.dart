@@ -1574,7 +1574,7 @@ class ProfileCardCosmeticPreview extends StatelessWidget {
           ),
           const SizedBox(height: 7),
           Text(
-            displayName.isEmpty ? 'DarkVibeX' : displayName,
+            displayName.isEmpty ? 'VybeD' : displayName,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(

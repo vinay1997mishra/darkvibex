@@ -73,7 +73,7 @@ class _WelcomePackDialog extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             const Text(
-              'Welcome to DarkVibeX!',
+              'Welcome to VybeD!',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: Colors.white,

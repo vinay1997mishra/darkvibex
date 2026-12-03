@@ -1,6 +1,6 @@
-import 'package:darkvibex/core/role_policy.dart';
-import 'package:darkvibex/core/seat_policy.dart';
-import 'package:darkvibex/room/seat_layout.dart';
+import 'package:vybed/core/role_policy.dart';
+import 'package:vybed/core/seat_policy.dart';
+import 'package:vybed/room/seat_layout.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -11,11 +11,11 @@ void main() {
     expect(() => RolePolicy.parse('bd'), throwsStateError);
   });
 
-  test('supported DarkVibeX roles remain available', () {
-    expect(RolePolicy.parse('user'), DarkVibeXRole.user);
-    expect(RolePolicy.parse('room_owner'), DarkVibeXRole.roomOwner);
-    expect(RolePolicy.parse('coin_seller'), DarkVibeXRole.coinSeller);
-    expect(RolePolicy.parse('merchant'), DarkVibeXRole.merchant);
+  test('supported VybeD roles remain available', () {
+    expect(RolePolicy.parse('user'), VybeDRole.user);
+    expect(RolePolicy.parse('room_owner'), VybeDRole.roomOwner);
+    expect(RolePolicy.parse('coin_seller'), VybeDRole.coinSeller);
+    expect(RolePolicy.parse('merchant'), VybeDRole.merchant);
   });
 
   test('seat counts normalize inside the supported range', () {

@@ -219,12 +219,12 @@ void main() {
     expect(api, contains("String? period,"));
   });
 
-  test('room chat welcome goes by the room owner: owner DP + name, the old DarkVibeX way is permanently gone (Vinay, 2026-11-23)',
+  test('room chat welcome goes by the room owner: owner DP + name, the old VybeD way is permanently gone (Vinay, 2026-11-23)',
       () {
     final source = File('lib/screens/room_screen.dart').readAsStringSync();
-    // The old way is gone: no DarkVibeX welcome row, no logo DP, no
+    // The old way is gone: no VybeD welcome row, no logo DP, no
     // dragon frame on it, no welcomeFrameUrl plumbing.
-    expect(source, isNot(contains("'display_name': 'DarkVibeX'")));
+    expect(source, isNot(contains("'display_name': 'VybeD'")));
     expect(
       source,
       isNot(contains(
@@ -248,10 +248,10 @@ void main() {
     expect(source, contains("'active_vip_level': vipLevel"));
     expect(source, contains('chat.insert(0, row)'));
     // The welcome row is identified by its text alone now (its sender
-    // is the owner, not DarkVibeX), so it still vanishes once real
+    // is the owner, not VybeD), so it still vanishes once real
     // messages arrive.
     expect(source, contains("row['text'] == 'Welcome to the room 👋'"));
-    expect(source, isNot(contains("row['display_name'] == 'DarkVibeX'")));
+    expect(source, isNot(contains("row['display_name'] == 'VybeD'")));
     // The sender header renders a bundled asset DP when one is given.
     final header =
         File('lib/widgets/room_chat_sender_header.dart').readAsStringSync();

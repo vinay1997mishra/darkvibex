@@ -154,7 +154,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                     ),
                     const SizedBox(height: 12),
                     const Text(
-                      'Reset DarkVibeX Password',
+                      'Reset VybeD Password',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: TinniPalette.gold,
@@ -217,7 +217,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                         obscureText: true,
                         autofillHints: const [AutofillHints.newPassword],
                         decoration: const InputDecoration(
-                          labelText: 'New DarkVibeX Password',
+                          labelText: 'New VybeD Password',
                           helperText: 'Minimum 8 characters',
                         ),
                       ),

@@ -8,7 +8,7 @@ const panelApp = await readFile(new URL("../../owner_panel/app.js", import.meta.
 test("panel branding changes by authenticated access type", () => {
   assert.match(panelHtml, /id="panelBrandLabel"/);
   assert.match(panelHtml, /id="loginPanelTitle"/);
-  assert.match(panelApp, /isOwner\?"DarkVibeX Owner Panel":"DarkVibeX Panel"/);
+  assert.match(panelApp, /isOwner\?"VybeD Owner Panel":"VybeD Panel"/);
   assert.match(panelApp, /document\.title=title/);
   assert.match(panelApp, /actorCard\(\).*applyPanelBranding/s);
 });

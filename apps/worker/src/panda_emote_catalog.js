@@ -1,4 +1,4 @@
-// DarkVibeX — Panda Seat Emote Catalog
+// VybeD — Panda Seat Emote Catalog
 //
 // 20 full-body panda emotes for the room emoji panel (Vinay, 2026-11-19:
 // "Panda wale me 20 emoji bana", "seat per dikhna chahiye", "room me

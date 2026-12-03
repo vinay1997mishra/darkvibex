@@ -409,7 +409,7 @@ class _MedalGrid extends StatelessWidget {
         15 => 'Celestial',
         16 => 'Oceanic',
         17 => 'Crimson Throne',
-        _ => 'DarkVibeX Apex',
+        _ => 'VybeD Apex',
       };
 
   String _rocketTier(int level) => switch (level) {

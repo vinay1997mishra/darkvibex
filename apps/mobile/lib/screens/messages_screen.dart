@@ -247,7 +247,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => _SystemFeedScreen(
-          title: 'DarkVibeX Official',
+          title: 'VybeD Official',
           icon: Icons.verified_rounded,
           rows: official,
           emptyText: 'No official notices yet',
@@ -311,14 +311,14 @@ class _MessagesScreenState extends State<MessagesScreen> {
                   gradient: const LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [DarkVibeXIconPalette.cyan, DarkVibeXIconPalette.electricBlue],
+                    colors: [VybeDIconPalette.cyan, VybeDIconPalette.electricBlue],
                   ),
                   border: Border.all(
-                    color: DarkVibeXIconPalette.electricBlue.withValues(alpha: .72),
+                    color: VybeDIconPalette.electricBlue.withValues(alpha: .72),
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: DarkVibeXIconPalette.electricBlue.withValues(alpha: .22),
+                      color: VybeDIconPalette.electricBlue.withValues(alpha: .22),
                       blurRadius: 12,
                     ),
                   ],
@@ -330,7 +330,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 ),
               ),
               title: const Text(
-                'DarkVibeX Official',
+                'VybeD Official',
                 style: TextStyle(fontWeight: FontWeight.w800),
               ),
               subtitle: Text(
@@ -356,10 +356,10 @@ class _MessagesScreenState extends State<MessagesScreen> {
                   gradient: const LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [DarkVibeXIconPalette.pink, DarkVibeXIconPalette.violet],
+                    colors: [VybeDIconPalette.pink, VybeDIconPalette.violet],
                   ),
                   border: Border.all(
-                    color: DarkVibeXIconPalette.pink.withValues(alpha: .60),
+                    color: VybeDIconPalette.pink.withValues(alpha: .60),
                   ),
                   boxShadow: const [
                     BoxShadow(color: Color(0x30FF83D8), blurRadius: 12),
@@ -510,7 +510,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 gradient: const LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [DarkVibeXIconPalette.violet, DarkVibeXIconPalette.pink],
+                  colors: [VybeDIconPalette.violet, VybeDIconPalette.pink],
                 ),
                 boxShadow: [
                   BoxShadow(

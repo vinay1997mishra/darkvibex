@@ -91,7 +91,7 @@ class _RoomScreenState extends State<RoomScreen>
   // Room chat, newest last. The welcome row is NOT a static system
   // message any more: it goes by the ROOM OWNER's name and shows the
   // owner's DP (Vinay, 2026-11-23), applied by _applyWelcomeOwner
-  // when the members load. The old DarkVibeX way (logo DP, "DarkVibeX"
+  // when the members load. The old VybeD way (logo DP, "VybeD"
   // name) is permanently removed — it never appears again.
   final List<Map<String, dynamic>> chat = <Map<String, dynamic>>[];
 
@@ -528,8 +528,8 @@ class _RoomScreenState extends State<RoomScreen>
   }
 
   /// Welcome row (Vinay, 2026-11-23): the welcome message goes by the
-  /// ROOM OWNER's name and shows the owner's DP — the old DarkVibeX
-  /// system row (logo DP, "DarkVibeX" name) is permanently removed.
+  /// ROOM OWNER's name and shows the owner's DP — the old VybeD
+  /// system row (logo DP, "VybeD" name) is permanently removed.
   /// The owner member row carries the DP + VIP level; until the members
   /// load, there is no welcome row at all (never the logo, never the
   /// grey fallback). Idempotent: a matching row is left alone, so the
@@ -974,7 +974,7 @@ class _RoomScreenState extends State<RoomScreen>
     // around forever once real messages arrive (it used to vanish
     // when the poll replaced the list; merging keeps it otherwise).
     // It is identified by its text alone now — its sender is the room
-    // owner, not DarkVibeX any more (Vinay, 2026-11-23).
+    // owner, not VybeD any more (Vinay, 2026-11-23).
     final current = chat
         .where((row) =>
             (row['id']?.toString() ?? '').isNotEmpty ||
@@ -1108,7 +1108,7 @@ class _RoomScreenState extends State<RoomScreen>
     }
   }
 
-  static const _legalVersion = 'darkvibex-terms-privacy-2026-10-v1';
+  static const _legalVersion = 'vybed-terms-privacy-2026-10-v1';
 
   Future<bool> _ensureLegalAgreement() async {
     final consentKey = '${widget.state.userId}:$_legalVersion';
@@ -1131,7 +1131,7 @@ class _RoomScreenState extends State<RoomScreen>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Please read the DarkVibeX Terms and Privacy notice before using room chat and voice. Be respectful, do not share unlawful or harmful content, and remember that other room participants can see or hear what you share.'),
+                const Text('Please read the VybeD Terms and Privacy notice before using room chat and voice. Be respectful, do not share unlawful or harmful content, and remember that other room participants can see or hear what you share.'),
                 TextButton(
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
                     builder: (_) => const LegalPolicyScreen(),
@@ -2280,7 +2280,7 @@ class _RoomScreenState extends State<RoomScreen>
     if (!mounted || packet['type'] != 'gift') return;
     final eventId = packet['id']?.toString() ?? '';
     if (eventId.isEmpty || _seenGiftEventIds.contains(eventId)) return;
-    // Agora account identity is the authenticated DarkVibeX user ID.
+    // Agora account identity is the authenticated VybeD user ID.
     // Do not trust media metadata sent by a client: resolve the event from D1.
     final claimedSender = packet['sender_user_id']?.toString() ?? '';
     if (senderIdentity.isEmpty || claimedSender != senderIdentity) return;
@@ -9527,7 +9527,7 @@ class _RoomScreenState extends State<RoomScreen>
             ),
           _videoStage(),
           Expanded(
-            key: const Key('darkvibex-seat-grid'),
+            key: const Key('vybed-seat-grid'),
             flex: 11,
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -9887,7 +9887,7 @@ class _RoomScreenState extends State<RoomScreen>
                             builder: (context) {
                               final range = spec.rangeForRow(row);
                               return Row(
-                                key: Key('darkvibex-seat-row-$row'),
+                                key: Key('vybed-seat-row-$row'),
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                 crossAxisAlignment:

@@ -79,7 +79,7 @@ export const COSMETIC_CATALOG = [
   { id: "bubble-ice", kind: "bubble", name: "Ice Bubble", price_coins: 0, min_vip_level: 0, duration_days: 30, tier: 6 },
   { id: "bubble-sakura", kind: "bubble", name: "Sakura Bubble", price_coins: 0, min_vip_level: 5, duration_days: 30, tier: 5 },
 
-// DarkVibeX VIP 1-18 dedicated entrance nameplates and full profile cards.
+// VybeD VIP 1-18 dedicated entrance nameplates and full profile cards.
 ];
 
 const legacyKinds = new Set(["frame", "vehicle"]);

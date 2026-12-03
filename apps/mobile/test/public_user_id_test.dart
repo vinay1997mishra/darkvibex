@@ -1,4 +1,4 @@
-import 'package:darkvibex/utils/public_user_id.dart';
+import 'package:vybed/utils/public_user_id.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

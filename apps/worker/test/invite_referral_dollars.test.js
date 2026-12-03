@@ -233,11 +233,11 @@ test("GET /invite/<code> serves the landing page with both app links", async () 
   const html = await response.text();
   assert.ok(html.includes("7680001"), "code is shown");
   assert.ok(
-    html.includes("intent://invite/7680001#Intent;scheme=darkvibex"),
+    html.includes("intent://invite/7680001#Intent;scheme=vybed"),
     "intent:// link opens the app",
   );
   assert.ok(
-    html.includes("darkvibex://invite/7680001"),
+    html.includes("vybed://invite/7680001"),
     "direct custom-scheme link is offered for in-app browsers",
   );
   assert.ok(html.includes("play.google.com"), "Play Store fallback is linked");

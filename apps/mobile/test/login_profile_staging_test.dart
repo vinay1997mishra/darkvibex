@@ -16,7 +16,7 @@ void main() {
     expect(find.textContaining('Guest'), findsNothing);
     expect(find.byKey(const Key('create-id-country')), findsNothing);
     expect(find.byKey(const Key('complete-profile-button')), findsNothing);
-    expect(find.text('Save Profile & Enter DarkVibeX'), findsNothing);
+    expect(find.text('Save Profile & Enter VybeD'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
     state.dispose();
@@ -38,7 +38,7 @@ void main() {
     expect(find.byKey(const Key('create-id-gender-male')), findsOneWidget);
     expect(find.byKey(const Key('create-id-gender-female')), findsOneWidget);
     expect(find.byKey(const Key('complete-profile-button')), findsOneWidget);
-    expect(find.text('Save Profile & Enter DarkVibeX'), findsOneWidget);
+    expect(find.text('Save Profile & Enter VybeD'), findsOneWidget);
     expect(find.text('Continue with Google'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());

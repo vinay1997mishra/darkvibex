@@ -18,7 +18,7 @@ enum MedalSeries {
   event,
 }
 
-/// Reusable, lightweight animated badge for DarkVibeX medal tiers.
+/// Reusable, lightweight animated badge for VybeD medal tiers.
 /// VIP tiers 1-4 use the premium shield medal PNGs on R2
 /// (vip-medals/, VIP1-4), with the bundled VIP SVG as the fallback
 /// (VIP5-18 have no R2 medal PNG yet, and offline/load errors fall

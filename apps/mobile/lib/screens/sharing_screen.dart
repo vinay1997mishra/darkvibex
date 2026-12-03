@@ -19,7 +19,7 @@ class SharingScreen extends StatelessWidget {
   final Future<void> Function(String platform)? onShared;
 
   String get shareText =>
-      'Join my DarkVibeX room: $title\nRoom ID: ${formatPublicUserId(roomId)}';
+      'Join my VybeD room: $title\nRoom ID: ${formatPublicUserId(roomId)}';
 
   Future<void> _record(String platform) async {
     try {
@@ -61,7 +61,7 @@ class SharingScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final encoded = Uri.encodeComponent(shareText);
     final telegramText = Uri.encodeComponent(
-      'Join my DarkVibeX room: $title — Room ID: ${formatPublicUserId(roomId)}',
+      'Join my VybeD room: $title — Room ID: ${formatPublicUserId(roomId)}',
     );
 
     final actions = <(String, IconData, Future<void> Function())>[

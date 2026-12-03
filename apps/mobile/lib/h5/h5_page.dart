@@ -365,7 +365,7 @@ class _H5WebViewState extends State<H5WebView> {
         title: Text('Send $itemName'),
         content: TextField(
           controller: controller,
-          decoration: const InputDecoration(labelText: 'Recipient DarkVibeX ID'),
+          decoration: const InputDecoration(labelText: 'Recipient VybeD ID'),
         ),
         actions: [
           TextButton(

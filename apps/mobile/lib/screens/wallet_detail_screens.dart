@@ -929,7 +929,7 @@ class _RoleWalletDetailScreenState
               TextField(
                 controller: receiver,
                 decoration: const InputDecoration(
-                  labelText: 'Receiver DarkVibeX ID',
+                  labelText: 'Receiver VybeD ID',
                 ),
               ),
               if (widget.walletType == 'merchant') ...[

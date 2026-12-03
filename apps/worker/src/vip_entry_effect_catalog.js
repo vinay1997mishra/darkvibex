@@ -1,4 +1,4 @@
-// DarkVibeX — VIP Entry Effect Catalog (ANIMAL banners, VIP1-18)
+// VybeD — VIP Entry Effect Catalog (ANIMAL banners, VIP1-18)
 //
 // One wide entry banner per VIP level 1-18. Each banner is a horizontal
 // strip with a transparent circular slot on the LEFT (the arriving user's

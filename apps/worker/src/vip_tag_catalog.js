@@ -1,4 +1,4 @@
-// DarkVibeX — VIP Tag Catalog (golden animal tags, VIP1-18)
+// VybeD — VIP Tag Catalog (golden animal tags, VIP1-18)
 //
 // One golden tag image per VIP level 1-18: the level animal + "VIP N" on
 // a gold ribbon, transparent background. VIP5-18 are Vinay's own uploads,

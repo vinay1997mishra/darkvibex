@@ -1,8 +1,8 @@
 class AppIdentity {
   const AppIdentity._();
 
-  static const appName = 'DarkVibeX';
-  static const androidApplicationId = 'com.darkvibex.app';
+  static const appName = 'VybeD';
+  static const androidApplicationId = 'com.vybed.app';
   // Backend service names are generic on purpose — the real service
   // names never appear in the app.
   static const workerName = 'svc-core';

@@ -4,7 +4,7 @@ class RoomPermissionBridge {
   const RoomPermissionBridge();
 
   static const MethodChannel _channel =
-      MethodChannel('darkvibex/permissions');
+      MethodChannel('vybed/permissions');
 
   Future<bool> hasVoiceRoomPermissions() async {
     try {

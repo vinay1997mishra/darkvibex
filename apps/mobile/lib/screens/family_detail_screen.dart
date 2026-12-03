@@ -1,6 +1,6 @@
 // Family detail page — NEW design (Mr. Wrong, 2026-11-24): a single
 // scroll page, same-to-same as the other app's family page, built with
-// DarkVibeX's own original purple+gold models. The OLD detail page
+// VybeD's own original purple+gold models. The OLD detail page
 // (HOME / TASK / TRENDS tabs) is REMOVED — his words: "jo pehle add tha
 // usko hta de". The Daily Lucky Wheel SPIN is live now (event hold lifted:
 // "wheel bhi"). Animation effects (the other app's family SVGA: lottery
@@ -15,8 +15,8 @@
 // Members, Members (search), Family Room.
 import 'dart:math' as math;
 
-import 'package:darkvibex/app/app_state.dart';
-import 'package:darkvibex/infra/backend_api.dart';
+import 'package:vybed/app/app_state.dart';
+import 'package:vybed/infra/backend_api.dart';
 import 'package:material_ui/material_ui.dart';
 import 'family_common.dart';
 import 'family_members_screen.dart';

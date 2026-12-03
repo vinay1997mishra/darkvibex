@@ -34,7 +34,7 @@ void main() {
     SharedPreferences.setMockInitialValues(const <String, Object>{});
     final state = _newUserState();
     await _openDialog(tester, state);
-    expect(find.text('Welcome to DarkVibeX!'), findsOneWidget);
+    expect(find.text('Welcome to VybeD!'), findsOneWidget);
     expect(find.text('Your Welcome Pack is ready'), findsOneWidget);
     expect(find.text('+500,000 coins'), findsOneWidget);
     expect(find.text('VIP 1 FREE for 15 days'), findsOneWidget);
@@ -49,7 +49,7 @@ void main() {
     await _openDialog(tester, state);
     await tester.tap(find.text('Start Exploring'));
     await tester.pumpAndSettle();
-    expect(find.text('Welcome to DarkVibeX!'), findsNothing);
+    expect(find.text('Welcome to VybeD!'), findsNothing);
     expect(state.welcomePackSeen, isTrue);
   });
 }

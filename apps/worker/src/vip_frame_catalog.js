@@ -1,4 +1,4 @@
-// DarkVibeX — VIP Frame Catalog (ANIMAL set, VIP1-18)
+// VybeD — VIP Frame Catalog (ANIMAL set, VIP1-18)
 //
 // One transparent frame per VIP level 1-18. VIP5-18 are the ANIMATED
 // animal frames (roaring head on the ring, the level's own colour +
@@ -38,13 +38,13 @@
 // enableOldVersion: true). VAP files are H.264 MP4s with the alpha mask on
 // the LEFT half and the RGB image on the RIGHT half of each frame
 // (1440x720 for a 720x720 frame), converted from the WebMs by
-// ~/workspace/darkvibex-vip-section/alpha-video/webm_to_vap.py and stored
+// ~/workspace/vybed-vip-section/alpha-video/webm_to_vap.py and stored
 // under vap/vip<N>-<animal>.mp4 on R2. The frame display path is the VAP
 // video (VipFrameAlphaVideo) with the PNG still as the fallback — the
 // still is shown while the video loads, and if the video errors or
 // finishes (the 5 s animation plays once, then ends calmly). The WebM
 // (video_key) is kept for reference; it is NOT played.
-// The PNG stills live in ~/workspace/darkvibex-vip-section/final-frames/
+// The PNG stills live in ~/workspace/vybed-vip-section/final-frames/
 // (NOT in git — binary). Uploading them to R2 under frames/ needs Vinay's
 // go-ahead; until then frameStillUrlForVipLevel() resolves to a URL that
 // 404s and VipAnimatedFrame falls back to its painted ring.

@@ -1,4 +1,4 @@
-import 'package:darkvibex/infra/local_message_cache.dart';
+import 'package:vybed/infra/local_message_cache.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -52,7 +52,7 @@ void main() {
   test('persistable keeps only rows with a server id', () {
     final rows = [
       msg('m1', 100),
-      <String, dynamic>{'display_name': 'DarkVibeX', 'text': 'Welcome to the room 👋'},
+      <String, dynamic>{'display_name': 'VybeD', 'text': 'Welcome to the room 👋'},
     ];
     final kept = LocalMessageCache.persistable(rows);
     expect(kept.map((row) => row['id']), ['m1']);

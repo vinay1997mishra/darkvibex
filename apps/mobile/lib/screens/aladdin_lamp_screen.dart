@@ -55,7 +55,7 @@ class _AladdinLampScreenState extends State<AladdinLampScreen> {
       if (!mounted) return;
       setState(() {
         loading = false;
-        error = 'Connect to the DarkVibeX server to use Aladdin\'s Lamp.';
+        error = 'Connect to the VybeD server to use Aladdin\'s Lamp.';
       });
       refreshingStatus = false;
       return;
@@ -286,7 +286,7 @@ class _AladdinLampScreenState extends State<AladdinLampScreen> {
   }
 
   Future<void> _shareRoom(String platform) async {
-    final text = 'Join my DarkVibeX room "' +
+    final text = 'Join my VybeD room "' +
         widget.room.name +
         '" • Room ID ' +
         formatPublicUserId(widget.room.roomNumber);

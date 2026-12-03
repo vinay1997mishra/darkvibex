@@ -9,8 +9,8 @@
 // "event ka chod diyo abhi"), so the banner here is a static header
 // with no wheel and no spin. The wheel itself is built only when he
 // says so.
-import 'package:darkvibex/app/app_state.dart';
-import 'package:darkvibex/infra/backend_api.dart';
+import 'package:vybed/app/app_state.dart';
+import 'package:vybed/infra/backend_api.dart';
 import 'package:material_ui/material_ui.dart';
 import 'create_family_screen.dart';
 import 'family_common.dart';

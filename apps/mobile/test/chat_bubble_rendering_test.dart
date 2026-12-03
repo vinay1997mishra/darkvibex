@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:darkvibex/widgets/cosmetic_store_previews.dart';
-import 'package:darkvibex/widgets/transparent_artwork_image.dart';
-import 'package:darkvibex/widgets/vip_chat_bubble.dart';
+import 'package:vybed/widgets/cosmetic_store_previews.dart';
+import 'package:vybed/widgets/transparent_artwork_image.dart';
+import 'package:vybed/widgets/vip_chat_bubble.dart';
 
 void main() {
   test('custom transparent bubble artwork gets an adaptive nine-slice', () {
@@ -44,7 +44,7 @@ void main() {
   testWidgets('bubble text remains readable and long messages do not overflow',
       (tester) async {
     const message =
-        'DarkVibeX User: this is a longer owner-added bubble message with multiple words and emoji ✨💗';
+        'VybeD User: this is a longer owner-added bubble message with multiple words and emoji ✨💗';
     tester.view.physicalSize = const Size(360, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -76,7 +76,7 @@ void main() {
   testWidgets('VIP bubble shows text plus its badge, no overflow',
       (tester) async {
     const message =
-        'DarkVibeX User: this is a longer owner-added bubble message with multiple words and emoji ✨💗';
+        'VybeD User: this is a longer owner-added bubble message with multiple words and emoji ✨💗';
     tester.view.physicalSize = const Size(360, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);

@@ -410,12 +410,12 @@ function setLoginMode(mode,updateUrl=false){
 function applyPanelBranding(){
   const isOwner=state.actor?.type==="owner";
   const isStaff=state.actor?.type==="staff";
-  const authenticatedTitle=isOwner?"DarkVibeX Owner Panel":"DarkVibeX Panel";
+  const authenticatedTitle=isOwner?"VybeD Owner Panel":"VybeD Panel";
   const title=isStaff
-    ?"DarkVibeX Staff Panel"
+    ?"VybeD Staff Panel"
     :state.actor
       ?authenticatedTitle
-      :(state.loginMode==="staff"?"DarkVibeX Staff Panel":"DarkVibeX Owner Panel");
+      :(state.loginMode==="staff"?"VybeD Staff Panel":"VybeD Owner Panel");
   document.title=title;
   if($("#panelBrandLabel"))$("#panelBrandLabel").textContent=title;
   if($("#loginPanelTitle")&&!state.actor)$("#loginPanelTitle").textContent=title;
@@ -717,7 +717,7 @@ async function openOwnerMessageImage(key){
   const popup=window.open("","_blank");
   try{
     if(popup){
-      popup.document.write("<title>DarkVibeX message photo</title><p>Loading protected message photo…</p>");
+      popup.document.write("<title>VybeD message photo</title><p>Loading protected message photo…</p>");
     }
     const blob=await apiBlob("/api/owner/message-media?key="+encodeURIComponent(key));
     const url=URL.createObjectURL(blob);
@@ -1769,7 +1769,7 @@ async function sendOfficialMessage(allUsers=false){
   if(!text)return toast("Write a message first",false);
   const ids=[...state.messageSelected.keys()];
   if(!allUsers&&!ids.length)return toast("Select at least one user",false);
-  if(allUsers&&!confirm("Send this DarkVibeX Official message to all users?"))return;
+  if(allUsers&&!confirm("Send this VybeD Official message to all users?"))return;
   const d=await api("/api/owner/messages",{method:"POST",body:JSON.stringify({text,user_ids:ids,all_users:allUsers})});
   toast(`Official message sent to ${num(d.sent||0)} users`);
   $("#officialMessageBody").value="";
@@ -1873,8 +1873,8 @@ async function addDefaultBanners(){
   if(!can("banners.save"))return toast("Banner write permission required",false);
   const existing=new Set((state.banners||[]).map(item=>String(item.id||"").toLowerCase()));
   const defaults=[
-    {id:"welcome-banner",name:"Welcome to DarkVibeX",asset_key:"",link:"welcome"},
-    {id:"official-banner",name:"DarkVibeX Officials",asset_key:"",link:"officials"}
+    {id:"welcome-banner",name:"Welcome to VybeD",asset_key:"",link:"welcome"},
+    {id:"official-banner",name:"VybeD Officials",asset_key:"",link:"officials"}
   ];
   let added=0;
   for(const banner of defaults){
@@ -2246,7 +2246,7 @@ function exportAuditCsv(){
   const lines=[["Date","Panel Type","Panel ID","Action","Target Type","Target ID","Details"].map(quote).join(",")];
   for(const a of rows)lines.push([new Date(Number(a.created_at||0)).toISOString(),a.actor_type,a.actor_id,a.action,a.target_type,a.target_id,a.summary].map(quote).join(","));
   const blob=new Blob([lines.join("\n")],{type:"text/csv;charset=utf-8"});
-  const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download="darkvibex-owner-audit.csv";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+  const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download="vybed-owner-audit.csv";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
 }
 async function clearAudit(){
   if(state.actor?.type!=="owner")return toast("Only the main Owner can delete audit records",false);

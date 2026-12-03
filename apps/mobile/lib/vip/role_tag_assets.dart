@@ -1,4 +1,4 @@
-// DarkVibeX — role tags on the ID (Coin Seller, CS, CS Leader, Merchant,
+// VybeD — role tags on the ID (Coin Seller, CS, CS Leader, Merchant,
 // Admin, Official).
 //
 // Pure Dart (no Flutter import): owner-assigned tag slug -> R2 URL mapping

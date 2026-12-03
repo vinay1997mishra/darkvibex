@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:darkvibex/app/app_state.dart';
-import 'package:darkvibex/screens/fruit_party_screen.dart';
+import 'package:vybed/app/app_state.dart';
+import 'package:vybed/screens/fruit_party_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -1,4 +1,4 @@
-import 'package:darkvibex/infra/backend_api.dart';
+import 'package:vybed/infra/backend_api.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

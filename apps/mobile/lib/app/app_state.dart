@@ -8,7 +8,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../call/call_ringtone.dart';
-import '../i18n/darkvibex_localization.dart';
+import '../i18n/vybed_localization.dart';
 import '../infra/backend_api.dart';
 import '../infra/local_message_cache.dart';
 import '../vip/vip_policy.dart';
@@ -110,18 +110,18 @@ class AppState extends ChangeNotifier {
   }
 
   // Persist the signed-in account so normal app restarts do not return to Login.
-  static const String _sessionTokenKey = 'darkvibex.session_token';
-  static const String _sessionProviderKey = 'darkvibex.session_provider';
-  static const String _sessionUserIdKey = 'darkvibex.session_user_id';
-  static const String _sessionDisplayNameKey = 'darkvibex.session_display_name';
-  static const String _sessionDateOfBirthKey = 'darkvibex.session_date_of_birth';
-  static const String _deviceKeyPref = 'darkvibex.device_key';
+  static const String _sessionTokenKey = 'vybed.session_token';
+  static const String _sessionProviderKey = 'vybed.session_provider';
+  static const String _sessionUserIdKey = 'vybed.session_user_id';
+  static const String _sessionDisplayNameKey = 'vybed.session_display_name';
+  static const String _sessionDateOfBirthKey = 'vybed.session_date_of_birth';
+  static const String _deviceKeyPref = 'vybed.device_key';
 
   final BackendApi backend = const BackendApi();
 
   String userId = '91000001';
   String publicId = '9100001';
-  String displayName = 'DarkVibeX User';
+  String displayName = 'VybeD User';
   String userRole = 'user';
   /// Role-tag slug the owner assigned to this ID in the Owner Panel
   /// (e.g. 'coin-seller'), from the profile endpoint's `role_tag`.
@@ -278,19 +278,19 @@ class AppState extends ChangeNotifier {
         if (restored) return;
       } catch (error) {
         BackendApi.sessionToken = null;
-        debugPrint('DarkVibeX persisted session could not be checked: $error');
+        debugPrint('VybeD persisted session could not be checked: $error');
       }
 
     } on GoogleSignInException catch (error) {
       authError = _googleSignInErrorMessage(error);
       debugPrint(
-        'DarkVibeX Google Sign-In initialization failed: '
+        'VybeD Google Sign-In initialization failed: '
         '${error.code} ${error.description ?? ''}',
       );
     } catch (error) {
       authError =
-          'Could not connect to DarkVibeX. Check your internet connection and try again.';
-      debugPrint('DarkVibeX startup/auth check failed: $error');
+          'Could not connect to VybeD. Check your internet connection and try again.';
+      debugPrint('VybeD startup/auth check failed: $error');
     } finally {
       isInitializing = false;
       notifyListeners();
@@ -421,7 +421,7 @@ class AppState extends ChangeNotifier {
       final code = session?['error']?.toString();
       if (session?['ok'] != true) {
         authError = switch (code) {
-          'invalid_email_or_password' => 'Email or DarkVibeX password is incorrect.',
+          'invalid_email_or_password' => 'Email or VybeD password is incorrect.',
           'user_banned' => 'This account is banned.',
           'user_suspended' => 'This account is suspended.',
           _ => 'Email login could not be completed.',
@@ -430,7 +430,7 @@ class AppState extends ChangeNotifier {
       }
       return await _applySession(session, provider: 'email');
     } catch (_) {
-      authError = 'Email login could not connect to DarkVibeX.';
+      authError = 'Email login could not connect to VybeD.';
       return false;
     } finally {
       signingIn = false;
@@ -459,7 +459,7 @@ class AppState extends ChangeNotifier {
       if (session?['ok'] != true) {
         authError = switch (code) {
           'setup_token_expired' => 'Email verification expired. Verify the OTP again.',
-          'email_already_registered' => 'This email already has a DarkVibeX ID.',
+          'email_already_registered' => 'This email already has a VybeD ID.',
           'password_length' => 'Password must be at least 8 characters.',
           _ => 'Email account could not be created.',
         };
@@ -496,13 +496,13 @@ class AppState extends ChangeNotifier {
     } on GoogleSignInException catch (error) {
       authError = _googleSignInErrorMessage(error);
       debugPrint(
-        'DarkVibeX Google Sign-In failed: '
+        'VybeD Google Sign-In failed: '
         '${error.code} ${error.description ?? ''}',
       );
       return false;
     } catch (error) {
       authError = 'Google Login failed. Please try again.';
-      debugPrint('DarkVibeX Google Sign-In failed: $error');
+      debugPrint('VybeD Google Sign-In failed: $error');
       return false;
     } finally {
       signingIn = false;
@@ -532,9 +532,9 @@ class AppState extends ChangeNotifier {
         final code = result?['error']?.toString();
         authError = switch (code) {
           'google_account_already_bound' =>
-            'This Google account is already linked to another DarkVibeX ID.',
+            'This Google account is already linked to another VybeD ID.',
           'user_already_bound_to_google' =>
-            'This DarkVibeX ID is already linked to another Google account.',
+            'This VybeD ID is already linked to another Google account.',
           'google_auth_not_configured' =>
             'Google Login is not configured on the server yet.',
           _ => 'Google account could not be linked.',
@@ -614,7 +614,7 @@ class AppState extends ChangeNotifier {
     final session = await backend.startGoogleSession(idToken: idToken);
     final backendError = session?['error']?.toString().trim() ?? '';
     if (backendError.isNotEmpty) {
-      debugPrint('DarkVibeX Google session rejected: $backendError');
+      debugPrint('VybeD Google session rejected: $backendError');
       authError = switch (backendError) {
         'session_secret_not_configured' =>
           'Login server setup is incomplete. Please try again after the server update.',
@@ -715,7 +715,7 @@ class AppState extends ChangeNotifier {
           await (await SharedPreferences.getInstance())
               .setString('dvx.language', restoredLanguage);
         } catch (error) {
-          debugPrint('DarkVibeX login language could not be synced: $error');
+          debugPrint('VybeD login language could not be synced: $error');
         }
       }());
     }
@@ -749,7 +749,7 @@ class AppState extends ChangeNotifier {
     // serially delaying the login transition.
     if (notify) notifyListeners();
     unawaited(_loadRemoteData().catchError((Object error) {
-      debugPrint('DarkVibeX background post-login refresh failed: $error');
+      debugPrint('VybeD background post-login refresh failed: $error');
     }));
     return true;
   }
@@ -764,7 +764,7 @@ class AppState extends ChangeNotifier {
       try {
         await operation();
       } catch (error) {
-        debugPrint('DarkVibeX $resource refresh failed: $error');
+        debugPrint('VybeD $resource refresh failed: $error');
       }
     }
 
@@ -951,7 +951,7 @@ class AppState extends ChangeNotifier {
     authError = null;
     userId = '91000001';
     publicId = '9100001';
-    displayName = 'DarkVibeX User';
+    displayName = 'VybeD User';
     userRole = 'user';
     userRoleTag = null;
     avatarKey = null;
@@ -1519,7 +1519,7 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return false;
     } catch (error) {
-      debugPrint('DarkVibeX language preference sync failed: $error');
+      debugPrint('VybeD language preference sync failed: $error');
       authError = 'Language is active on this device; account sync is temporarily unavailable.';
       notifyListeners();
       return false;
@@ -1545,7 +1545,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  String get _ownedRoomCacheKey => 'darkvibex.owned_room.$userId';
+  String get _ownedRoomCacheKey => 'vybed.owned_room.$userId';
 
   Future<RoomSummary?> _readOwnedRoomCache() async {
     final preferences = await SharedPreferences.getInstance();

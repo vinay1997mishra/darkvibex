@@ -1,8 +1,8 @@
 // Shared pieces for the Family pages (Mr. Wrong, 2026-11-24): every
 // Family page uses the SAME v9 light glass purple+gold background
 // (family_bg_light.png) — NOT the other app's dark background.
-import 'package:darkvibex/infra/backend_api.dart';
-import 'package:darkvibex/infra/family_rules.dart';
+import 'package:vybed/infra/backend_api.dart';
+import 'package:vybed/infra/family_rules.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The v9 Family background: light glass purple+gold.

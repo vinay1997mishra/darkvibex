@@ -14,7 +14,7 @@ export function normalizeRole(value) {
   const role = String(value ?? "user").trim().toLowerCase();
 
   if (BLOCKED_LEGACY_ROLES.has(role)) {
-    throw new Error("Legacy hierarchy role is not supported by DarkVibeX.");
+    throw new Error("Legacy hierarchy role is not supported by VybeD.");
   }
 
   return ALLOWED_ROLES.has(role) ? role : "user";

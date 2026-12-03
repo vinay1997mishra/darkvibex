@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
-/// VIP-tier restyle of the 8 existing DarkVibeX chat bubbles.
+/// VIP-tier restyle of the 8 existing VybeD chat bubbles.
 ///
 /// Source of truth: `apps/worker/src/cosmetics.js:74-81` (catalogue tiers)
 /// and `apps/mobile/lib/widgets/cosmetic_store_previews.dart`

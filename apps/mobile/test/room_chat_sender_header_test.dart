@@ -1,5 +1,5 @@
-import 'package:darkvibex/widgets/level_tag.dart';
-import 'package:darkvibex/widgets/room_chat_sender_header.dart';
+import 'package:vybed/widgets/level_tag.dart';
+import 'package:vybed/widgets/room_chat_sender_header.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -314,7 +314,7 @@ void main() {
             child: SizedBox(
               width: 280,
               child: RoomChatSenderHeader(
-                displayName: 'A very long DarkVibeX member display name',
+                displayName: 'A very long VybeD member display name',
                 tags: List.generate(
                   5,
                   (index) => {

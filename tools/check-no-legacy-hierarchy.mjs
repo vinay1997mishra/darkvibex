@@ -46,4 +46,4 @@ if (violations.length) {
   process.exit(1);
 }
 
-console.log("DarkVibeX legacy hierarchy check passed.");
+console.log("VybeD legacy hierarchy check passed.");

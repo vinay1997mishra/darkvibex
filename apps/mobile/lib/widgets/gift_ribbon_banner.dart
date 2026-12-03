@@ -6,7 +6,7 @@ import '../vip/vip_visual_assets.dart';
 ///
 /// Shows the banner image (R2, direct) with a centre panel over the
 /// baked-in placeholder text, mirroring the verified previews
-/// (~/workspace/darkvibex-vip-section/gift-ribbons/make_previews.py):
+/// (~/workspace/vybed-vip-section/gift-ribbons/make_previews.py):
 /// the VIP level written BIG and bold — the most prominent text on the
 /// banner — then sender -> receiver on one line with an arrow, then the
 /// gift name below.

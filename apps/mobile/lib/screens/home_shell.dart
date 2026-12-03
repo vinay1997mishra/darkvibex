@@ -8,7 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app/app_state.dart';
-import '../i18n/darkvibex_localization.dart';
+import '../i18n/vybed_localization.dart';
 import '../utils/public_user_id.dart';
 import '../ui/tinni_style.dart';
 import 'family_common.dart';
@@ -132,7 +132,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           break;
       }
     } catch (error) {
-      debugPrint('DarkVibeX tab refresh failed ($tab): $error');
+      debugPrint('VybeD tab refresh failed ($tab): $error');
     }
   }
 
@@ -193,7 +193,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   // joining) records the flag, so it never nags again; the code can
   // still be entered later on the Share screen.
   static const String _invitePromptFlag =
-      'darkvibex.invite_code_prompt_shown';
+      'vybed.invite_code_prompt_shown';
 
   Future<void> _scheduleInviteCodePrompt() async {
     if (!mounted || _inviteCodePromptScheduled) return;
@@ -251,7 +251,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                'If a friend invited you to DarkVibeX, enter their 7-digit invitation code. They earn 800,000 coins when you join.',
+                'If a friend invited you to VybeD, enter their 7-digit invitation code. They earn 800,000 coins when you join.',
               ),
               const SizedBox(height: 12),
               TextField(
@@ -492,7 +492,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         ),
       );
     } catch (error) {
-      debugPrint('DarkVibeX CP invite check failed ($error)');
+      debugPrint('VybeD CP invite check failed ($error)');
     } finally {
       _cpInviteChecking = false;
     }
@@ -591,48 +591,48 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               NavigationDestination(
                 icon: const Icon(
                   Icons.groups_rounded,
-                  color: DarkVibeXIconPalette.cyan,
+                  color: VybeDIconPalette.cyan,
                 ),
                 selectedIcon: const TinniGlowIcon(
                   icon: Icons.groups_rounded,
-                  accentColor: DarkVibeXIconPalette.cyan,
-                  secondaryColor: DarkVibeXIconPalette.electricBlue,
+                  accentColor: VybeDIconPalette.cyan,
+                  secondaryColor: VybeDIconPalette.electricBlue,
                 ),
                 label: darkVibeXText(language, 'party'),
               ),
               NavigationDestination(
                 icon: const Icon(
                   Icons.explore_rounded,
-                  color: DarkVibeXIconPalette.violet,
+                  color: VybeDIconPalette.violet,
                 ),
                 selectedIcon: const TinniGlowIcon(
                   icon: Icons.explore_rounded,
-                  accentColor: DarkVibeXIconPalette.violet,
-                  secondaryColor: DarkVibeXIconPalette.lavender,
+                  accentColor: VybeDIconPalette.violet,
+                  secondaryColor: VybeDIconPalette.lavender,
                 ),
                 label: darkVibeXText(language, 'discover'),
               ),
               NavigationDestination(
                 icon: const Icon(
                   Icons.mail_rounded,
-                  color: DarkVibeXIconPalette.electricBlue,
+                  color: VybeDIconPalette.electricBlue,
                 ),
                 selectedIcon: const TinniGlowIcon(
                   icon: Icons.mail_rounded,
-                  accentColor: DarkVibeXIconPalette.electricBlue,
-                  secondaryColor: DarkVibeXIconPalette.cyan,
+                  accentColor: VybeDIconPalette.electricBlue,
+                  secondaryColor: VybeDIconPalette.cyan,
                 ),
                 label: darkVibeXText(language, 'message'),
               ),
               NavigationDestination(
                 icon: const Icon(
                   Icons.person_rounded,
-                  color: DarkVibeXIconPalette.pink,
+                  color: VybeDIconPalette.pink,
                 ),
                 selectedIcon: const TinniGlowIcon(
                   icon: Icons.person_rounded,
-                  accentColor: DarkVibeXIconPalette.pink,
-                  secondaryColor: DarkVibeXIconPalette.violet,
+                  accentColor: VybeDIconPalette.pink,
+                  secondaryColor: VybeDIconPalette.violet,
                 ),
                 label: darkVibeXText(language, 'mine'),
               ),
@@ -910,7 +910,7 @@ class _RoomsHomeState extends State<_RoomsHome> {
         ]);
       }
     } catch (error) {
-      debugPrint('DarkVibeX Party tab refresh failed ($tab): $error');
+      debugPrint('VybeD Party tab refresh failed ($tab): $error');
     }
   }
 
@@ -924,7 +924,7 @@ class _RoomsHomeState extends State<_RoomsHome> {
       if (!mounted) return;
       setState(() => _topFamilies = rows);
     } catch (error) {
-      debugPrint('DarkVibeX top families refresh failed: $error');
+      debugPrint('VybeD top families refresh failed: $error');
     }
   }
 
@@ -979,7 +979,7 @@ class _RoomsHomeState extends State<_RoomsHome> {
     } catch (error) {
       // Keep the last successful list visible if the followings endpoint is
       // temporarily unavailable; an empty/error response must not crash Mine.
-      debugPrint('DarkVibeX followed rooms refresh failed: $error');
+      debugPrint('VybeD followed rooms refresh failed: $error');
     }
   }
   int topPage = 1;
@@ -1243,7 +1243,7 @@ class _RoomsHomeState extends State<_RoomsHome> {
                           if (!_hasConfiguredWelcomeBanner)
                             _BuiltInBannerCard(
                               badge: 'WELCOME',
-                              title: 'WELCOME TO DARKVIBEX',
+                              title: 'WELCOME TO VYBED',
                               subtitle: 'Voice • Chat • Vibe — your community starts here',
                               icon: Icons.waving_hand_rounded,
                               accent: const Color(0xFF70E8FF),
@@ -1252,7 +1252,7 @@ class _RoomsHomeState extends State<_RoomsHome> {
                           if (!_hasConfiguredOfficialBanner)
                             _BuiltInBannerCard(
                               badge: 'OFFICIAL',
-                              title: 'DARKVIBEX OFFICIALS',
+                              title: 'VYBED OFFICIALS',
                               subtitle: 'Official contact number and ID information',
                               icon: Icons.verified_rounded,
                               accent: const Color(0xFFB1A6FF),
@@ -1840,7 +1840,7 @@ class _RoomsHomeState extends State<_RoomsHome> {
                       ),
                     ),
                     Text(
-                      'DarkVibeX events and social activities.',
+                      'VybeD events and social activities.',
                       style: TextStyle(color: TinniPalette.muted),
                     ),
                   ],
@@ -2143,7 +2143,7 @@ class _PartyGlowIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = DarkVibeXIconPalette.forIcon(icon);
+    final semantic = VybeDIconPalette.forIcon(icon);
     final primary = color ?? semantic.primary;
     final secondary = semantic.secondary;
 
@@ -2441,20 +2441,20 @@ class _WelcomeInfoPage extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: const Color(0xFF070B24),
         appBar: AppBar(
-          title: const Text('Welcome to DarkVibeX'),
+          title: const Text('Welcome to VybeD'),
           backgroundColor: const Color(0xD90A0D24),
           foregroundColor: Colors.white,
         ),
-        body: DarkVibeXGlobalBackground(
+        body: VybeDGlobalBackground(
           child: SafeArea(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
               children: [
-                const Center(child: _DarkVibeXLogo(size: 88)),
+                const Center(child: _VybeDLogo(size: 88)),
                 const SizedBox(height: 16),
                 const Center(
                   child: Text(
-                    'WELCOME TO DARKVIBEX',
+                    'WELCOME TO VYBED',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Color(0xFF70E8FF),
@@ -2490,7 +2490,7 @@ class _WelcomeInfoPage extends StatelessWidget {
                       ),
                       SizedBox(height: 8),
                       Text(
-                        'Join live voice rooms, chat with people, and discover new communities on DarkVibeX.',
+                        'Join live voice rooms, chat with people, and discover new communities on VybeD.',
                         style: TextStyle(
                           color: Color(0xFFD3DCFF),
                           fontSize: 14,
@@ -2518,16 +2518,16 @@ class _OfficialInfoPage extends StatelessWidget {
           backgroundColor: const Color(0xD90A0D24),
           foregroundColor: Colors.white,
         ),
-        body: DarkVibeXGlobalBackground(
+        body: VybeDGlobalBackground(
           child: SafeArea(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
               children: [
-                const Center(child: _DarkVibeXLogo(size: 80)),
+                const Center(child: _VybeDLogo(size: 80)),
                 const SizedBox(height: 16),
                 const Center(
                   child: Text(
-                    'DARKVIBEX OFFICIALS',
+                    'VYBED OFFICIALS',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Color(0xFFB1A6FF),
@@ -2627,8 +2627,8 @@ class _OfficialDetailPlaceholder extends StatelessWidget {
       );
 }
 
-class _DarkVibeXLogo extends StatelessWidget {
-  const _DarkVibeXLogo({required this.size});
+class _VybeDLogo extends StatelessWidget {
+  const _VybeDLogo({required this.size});
 
   final double size;
 
@@ -2673,7 +2673,7 @@ class _OwnerBannerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = banner['name']?.toString().trim() ?? 'DarkVibeX';
+    final title = banner['name']?.toString().trim() ?? 'VybeD';
     final asset = banner['asset_key']?.toString().trim() ?? '';
     final link = banner['link']?.toString().trim() ?? '';
     final imageUrl = asset.isEmpty
@@ -2716,7 +2716,7 @@ class _OwnerBannerCard extends StatelessWidget {
                 child: Row(
                   children: [
                     if (imageUrl.isEmpty) ...[
-                      const _DarkVibeXLogo(size: 84),
+                      const _VybeDLogo(size: 84),
                       const SizedBox(width: 12),
                     ],
                     Expanded(

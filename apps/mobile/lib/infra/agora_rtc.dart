@@ -81,7 +81,7 @@ class AgoraRtcAdapter implements RtcAdapter {
     }
     if (authToken == null || authToken.trim().isEmpty) {
       _state = RtcConnectionState.failed;
-      throw StateError('DarkVibeX session is required for voice');
+      throw StateError('VybeD session is required for voice');
     }
     await leave();
     _state = RtcConnectionState.joining;
@@ -287,7 +287,7 @@ class AgoraRtcAdapter implements RtcAdapter {
       await _engine?.renewToken(token);
       _scheduleRenewal(credentials['expires_at']);
     } catch (error) {
-      debugPrint('DarkVibeX Agora token renewal failed: $error');
+      debugPrint('VybeD Agora token renewal failed: $error');
     }
   }
 
@@ -422,7 +422,7 @@ class AgoraRtcAdapter implements RtcAdapter {
     try {
       await engine.release();
     } catch (error) {
-      debugPrint('DarkVibeX Agora engine cleanup failed: $error');
+      debugPrint('VybeD Agora engine cleanup failed: $error');
     }
   }
 

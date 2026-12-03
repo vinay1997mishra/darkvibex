@@ -4,11 +4,11 @@
 // server on their own (deduped so one crash loop cannot spam).
 import 'dart:io';
 
-import 'package:darkvibex/app/app_state.dart';
-import 'package:darkvibex/infra/backend_api.dart';
-import 'package:darkvibex/infra/crash_reporter.dart';
-import 'package:darkvibex/infra/device_info.dart';
-import 'package:darkvibex/screens/mine_social_screens.dart';
+import 'package:vybed/app/app_state.dart';
+import 'package:vybed/infra/backend_api.dart';
+import 'package:vybed/infra/crash_reporter.dart';
+import 'package:vybed/infra/device_info.dart';
+import 'package:vybed/screens/mine_social_screens.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -103,8 +103,8 @@ void _mockPackageInfo() {
     (call) async {
       if (call.method == 'getAll') {
         return <String, dynamic>{
-          'appName': 'DarkVibeX',
-          'packageName': 'com.darkvibex.app',
+          'appName': 'VybeD',
+          'packageName': 'com.vybed.app',
           'version': '0.1.0',
           'buildNumber': '1',
         };

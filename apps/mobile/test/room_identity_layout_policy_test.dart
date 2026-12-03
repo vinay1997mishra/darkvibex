@@ -49,7 +49,7 @@ void main() {
   test('Tinni-style 42-seat grid is non-scroll and chat stays visible', () {
     final source = File('lib/screens/room_screen.dart').readAsStringSync();
     final seatStart =
-        source.indexOf("key: const Key('darkvibex-seat-grid')");
+        source.indexOf("key: const Key('vybed-seat-grid')");
     final chatStart =
         source.indexOf("key: const Key('room-chat-list')", seatStart);
 

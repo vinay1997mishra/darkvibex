@@ -1,4 +1,4 @@
-// DarkVibeX — VIP visual assets (frames, entry effects, tags).
+// VybeD — VIP visual assets (frames, entry effects, tags).
 //
 // Pure Dart (no Flutter import): level -> asset URL mappings for the
 // three hosted VIP visual sets, plus the resolver that turns a worker
@@ -804,7 +804,7 @@ String? pandaEmoteNameFromMarker(String? text) {
 // to the basic tier for VIP0/no-VIP. The widget prefers the server URL
 // and falls back to the local mapping by sender VIP level
 // (giftRibbonUrlFromEvent). Panel colours per tier mirror the preview
-// compositor (~/workspace/darkvibex-vip-section/gift-ribbons/
+// compositor (~/workspace/vybed-vip-section/gift-ribbons/
 // make_previews.py): tier 1 gold plaque + dark bronze text; tiers 2
 // and 4 black + gold text; tier 3 deep purple + gold text.
 

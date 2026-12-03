@@ -4,7 +4,7 @@ export const ID_LEVEL_ROOM_SHARE_EXP_PER_DAY = 75;
 
 // ID level runs to 200 (Vinay, 2026-11-23: "Haan isme 80lvl tak hai
 // humare me 200lvl tak hoga" — the reference Level page stops at Lv.80,
-// DarkVibeX goes to 200). The EXP curve below has no cap, so only the
+// VybeD goes to 200). The EXP curve below has no cap, so only the
 // reward list needs the max.
 export const ID_LEVEL_MAX = 200;
 

@@ -60,7 +60,7 @@ Map<String, ProductDetails> _prices() => <String, ProductDetails>{
         pack.productId: ProductDetails(
           id: pack.productId,
           title: '${pack.coins} coins',
-          description: 'DarkVibeX coins',
+          description: 'VybeD coins',
           price: '₹110.00',
           rawPrice: 110,
           currencyCode: 'INR',

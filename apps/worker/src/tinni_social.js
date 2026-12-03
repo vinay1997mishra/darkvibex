@@ -353,7 +353,7 @@ export async function ensureTinniSocialSchema(db) {
     "INSERT OR IGNORE INTO official_notices(id,title,body,created_at) VALUES(?,?,?,?)"
   ).bind(
     "official-welcome",
-    "Welcome to DarkVibeX",
+    "Welcome to VybeD",
     "Official notices, safety updates and app information will appear here.",
     1,
   ).run();

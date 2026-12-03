@@ -1,5 +1,5 @@
 // Family rules (Mr. Wrong, 2026-11-24): the full Family Rules from the
-// other app, with every number scaled x1.5 for DarkVibeX — the other app
+// other app, with every number scaled x1.5 for VybeD — the other app
 // gives 6M coins where ours gives 9M (ratio 6:9 = 1.5x). The create cost
 // 90,000,000 is already final and is NOT scaled again here.
 //

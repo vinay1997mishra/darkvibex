@@ -58,9 +58,9 @@ class BackendApi {
   // The backend address is stored in fragments (see hidden_url.dart)
   // so it never appears as a readable URL anywhere in the app. It is
   // assembled and decoded only at runtime. A build-time
-  // --dart-define DARKVIBEX_API_ORIGIN overrides it.
+  // --dart-define VYBED_API_ORIGIN overrides it.
   static const String _envOrigin = String.fromEnvironment(
-    'DARKVIBEX_API_ORIGIN',
+    'VYBED_API_ORIGIN',
     defaultValue: '',
   );
 

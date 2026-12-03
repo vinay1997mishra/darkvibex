@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('minimized room uses global draggable DP bubble', () {
-    final app = File('lib/app/darkvibex_app.dart').readAsStringSync();
+    final app = File('lib/app/vybed_app.dart').readAsStringSync();
     final home = File('lib/screens/home_shell.dart').readAsStringSync();
     final room = File('lib/screens/room_screen.dart').readAsStringSync();
 

@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:darkvibex/screens/wallet_detail_screens.dart';
+import 'package:vybed/screens/wallet_detail_screens.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // Separate gifts + diamonds + coins calls (combined gifts API removed

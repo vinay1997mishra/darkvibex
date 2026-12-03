@@ -1,5 +1,5 @@
-import 'package:darkvibex/app/app_state.dart';
-import 'package:darkvibex/screens/greedy_girl_screen.dart';
+import 'package:vybed/app/app_state.dart';
+import 'package:vybed/screens/greedy_girl_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 

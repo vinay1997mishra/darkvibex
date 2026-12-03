@@ -3,7 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app/app_state.dart';
 import '../h5/h5_page.dart';
-import '../i18n/darkvibex_localization.dart';
+import '../i18n/vybed_localization.dart';
 import '../utils/public_user_id.dart';
 import '../ui/tinni_style.dart';
 import 'profile_screen.dart';
@@ -174,7 +174,7 @@ class _BindAccountScreenState extends State<BindAccountScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'DarkVibeX ID',
+                      'VybeD ID',
                       style: TextStyle(color: TinniPalette.muted),
                     ),
                     const SizedBox(height: 4),
@@ -327,8 +327,8 @@ class _LanguageSettingsScreenState extends State<LanguageSettingsScreen> {
       );
 }
 
-class AboutDarkVibeXScreen extends StatelessWidget {
-  const AboutDarkVibeXScreen({super.key, required this.state});
+class AboutVybeDScreen extends StatelessWidget {
+  const AboutVybeDScreen({super.key, required this.state});
 
   final AppState state;
 
@@ -349,7 +349,7 @@ class AboutDarkVibeXScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'DarkVibeX',
+                        'VybeD',
                         style: TextStyle(
                           color: TinniPalette.gold,
                           fontSize: 26,

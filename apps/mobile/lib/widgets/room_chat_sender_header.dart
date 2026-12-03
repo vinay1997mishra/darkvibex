@@ -33,7 +33,7 @@ class RoomChatSenderHeader extends StatelessWidget {
   final Map<String, String>? avatarHeaders;
 
   /// Bundled asset used as the DP instead of [avatarUrl] — system
-  /// messages (the DarkVibeX welcome row) have no network avatar.
+  /// messages (the VybeD welcome row) have no network avatar.
   /// Null = the network DP (or the fallback icon when that is empty).
   final String? avatarAsset;
 

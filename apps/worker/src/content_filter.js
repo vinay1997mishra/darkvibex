@@ -1,4 +1,4 @@
-// DarkVibeX — Content filter (strong security, text)
+// VybeD — Content filter (strong security, text)
 //
 // Vinay, 2026-11-22: "Dm, dp, room dp, room msg, inbox, room
 // background, id background khi bhi porn or gaaliyan, poltics
@@ -103,7 +103,7 @@ const POLITICAL_PHRASES = [
 // --- Other apps --------------------------------------------------------
 // Competitor live / voice-chat apps and off-platform contact apps.
 // Mentioning them in a message is blocked so users cannot be pulled
-// off DarkVibeX. Deliberately NOT here: "yaha" (यहाँ = "here" in
+// off VybeD. Deliberately NOT here: "yaha" (यहाँ = "here" in
 // Hindi, far more common than the app name), "line" (an everyday
 // English word), "imo" ("in my opinion"), "sakura" (cherry blossom).
 const OTHER_APP_WORDS = [

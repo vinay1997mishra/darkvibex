@@ -138,7 +138,7 @@ class _GiftMediaPreviewState extends State<GiftMediaPreview> {
     if (glbKey.isNotEmpty) {
       return ModelViewer(
         src: widget.backend.fileUrl(glbKey),
-        alt: 'DarkVibeX 3D gift',
+        alt: 'VybeD 3D gift',
         backgroundColor: const Color(0xFF21183F),
         autoRotate: true,
         autoPlay: true,

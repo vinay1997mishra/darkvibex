@@ -4,9 +4,9 @@
 // with coins and last login. And everything the Management page has:
 // admin controls (make/remove admin, remove member), join requests
 // (approve/reject) and Leave Family — exactly as they are there.
-import 'package:darkvibex/app/app_state.dart';
-import 'package:darkvibex/infra/backend_api.dart';
-import 'package:darkvibex/infra/family_rules.dart';
+import 'package:vybed/app/app_state.dart';
+import 'package:vybed/infra/backend_api.dart';
+import 'package:vybed/infra/family_rules.dart';
 import 'package:material_ui/material_ui.dart';
 import 'family_common.dart';
 import 'profile_screen.dart';

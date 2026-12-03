@@ -1,4 +1,4 @@
-// DarkVibeX — VIP Badge Video Catalog (VIP1-18)
+// VybeD — VIP Badge Video Catalog (VIP1-18)
 //
 // One premium 3D animated VIP level badge per level: a shield with the
 // level animal, wings, and a gold "VIP N" banner on a pedestal, each

@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:darkvibex/vip/vip_visual_assets.dart';
+import 'package:vybed/vip/vip_visual_assets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // Store frame/bubble art used to be bundled base64; it now loads from the

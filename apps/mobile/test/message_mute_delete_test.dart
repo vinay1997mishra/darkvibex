@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:darkvibex/app/app_state.dart';
-import 'package:darkvibex/screens/messages_screen.dart';
+import 'package:vybed/app/app_state.dart';
+import 'package:vybed/screens/messages_screen.dart';
 
 void main() {
   group('DirectMessage.fromRow', () {

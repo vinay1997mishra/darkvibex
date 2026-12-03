@@ -15,7 +15,7 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
     <application
-        android:label="DarkVibeX"
+        android:label="VybeD"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:networkSecurityConfig="@xml/network_security_config">
@@ -34,20 +34,20 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <intent-filter android:label="DarkVibeX Invite">
+            <intent-filter android:label="VybeD Invite">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="darkvibex" android:host="invite"/>
+                <data android:scheme="vybed" android:host="invite"/>
             </intent-filter>
         </activity>
         <service
-            android:name=".DarkVibeXRoomForegroundService"
+            android:name=".VybeDRoomForegroundService"
             android:exported="false"
             android:stopWithTask="true"
             android:foregroundServiceType="microphone|mediaPlayback" />
         <service
-            android:name=".DarkVibeXMessagingService"
+            android:name=".VybeDMessagingService"
             android:exported="false">
             <intent-filter>
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
@@ -55,7 +55,7 @@
         </service>
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="darkvibex_messages" />
+            android:value="vybed_messages" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:darkvibex/call/call_ringtone.dart';
+import 'package:vybed/call/call_ringtone.dart';
 
 class _RecordingBackend implements CallAudioBackend {
   final List<String> looped = <String>[];

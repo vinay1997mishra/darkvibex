@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app/app_state.dart';
-import '../i18n/darkvibex_localization.dart';
+import '../i18n/vybed_localization.dart';
 import '../ui/tinni_style.dart';
 import 'legal_policy_screen.dart';
 import 'mine_social_screens.dart';
@@ -96,7 +96,7 @@ class AppSettingsScreen extends StatelessWidget {
                       title: darkVibeXText(language, 'about_tinni'),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (_) => AboutDarkVibeXScreen(state: state),
+                          builder: (_) => AboutVybeDScreen(state: state),
                         ),
                       ),
                     ),

@@ -1148,7 +1148,7 @@ class VipRulesScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           const Text(
-            'DarkVibeX VIP has 18 levels. You earn VIP EXP only by buying coins from a Coin Seller — 150 EXP per \$1 spent (\$1 = 8,000,000 coins). Spending coins on gifts does not earn EXP. VIP lasts 1 month (VIP16–18: 2 months) from the day you level up; on the expiry date you either level up by buying more coins or drop by 1 level.',
+            'VybeD VIP has 18 levels. You earn VIP EXP only by buying coins from a Coin Seller — 150 EXP per \$1 spent (\$1 = 8,000,000 coins). Spending coins on gifts does not earn EXP. VIP lasts 1 month (VIP16–18: 2 months) from the day you level up; on the expiry date you either level up by buying more coins or drop by 1 level.',
             style: TextStyle(color: Colors.white70, height: 1.45),
           ),
           const SizedBox(height: 18),

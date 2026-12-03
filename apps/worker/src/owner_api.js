@@ -743,7 +743,7 @@ async function ensureOwnerSchema(db) {
     db.prepare("CREATE INDEX IF NOT EXISTS idx_push_devices_owner_user ON push_devices(user_id,updated_at DESC)"),
     db.prepare(`INSERT OR IGNORE INTO users
       (id,public_id,display_name,role,coins,diamonds,vip_level,created_at,updated_at)
-      VALUES('darkvibex_official',NULL,'DarkVibeX Official','platform_owner',0,0,0,?,?)`).bind(now(),now()),
+      VALUES('darkvibex_official',NULL,'VybeD Official','platform_owner',0,0,0,?,?)`).bind(now(),now()),
     db.prepare("INSERT OR IGNORE INTO owner_settings (key, value_json, updated_at) VALUES ('maintenance', '{\"enabled\":false,\"message\":\"\"}', ?)").bind(now()),
   ]);
   try {

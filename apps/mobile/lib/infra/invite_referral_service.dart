@@ -10,8 +10,8 @@ class InviteReferralService {
   InviteReferralService(this.state);
 
   static const MethodChannel _channel =
-      MethodChannel('darkvibex/invite_referral');
-  static const String _pendingKey = 'darkvibex.pending_invite_code';
+      MethodChannel('vybed/invite_referral');
+  static const String _pendingKey = 'vybed.pending_invite_code';
 
   final AppState state;
   bool _binding = false;
@@ -29,7 +29,7 @@ class InviteReferralService {
       final code = await _channel.invokeMethod<String>('getInitialInviteCode');
       await _capture(code);
     } on PlatformException catch (error) {
-      debugPrint('DarkVibeX invite referral unavailable: ${error.code}');
+      debugPrint('VybeD invite referral unavailable: ${error.code}');
     } on MissingPluginException {
       // Non-Android/test builds can continue without native referral capture.
     }
@@ -86,7 +86,7 @@ class InviteReferralService {
         await prefs.remove(_pendingKey);
       }
     } catch (error) {
-      debugPrint('DarkVibeX automatic invitation bind failed: $error');
+      debugPrint('VybeD automatic invitation bind failed: $error');
     } finally {
       _binding = false;
     }

@@ -118,7 +118,7 @@ test("private Full ID message inspection remains main-Owner-only", () => {
   }
 });
 
-test("excluded DarkVibeX modules are still absent from staff permissions and navigation", () => {
+test("excluded VybeD modules are still absent from staff permissions and navigation", () => {
   const forbidden = ["hierarchy","verification","agency","guardian","host","lucky-gift"];
   const lower = (panelHtml + "\n" + panelApp.slice(0, panelApp.indexOf("function authHeaders()"))).toLowerCase();
   for (const value of forbidden) {

@@ -1,4 +1,4 @@
-import 'package:darkvibex/app/app_state.dart';
+import 'package:vybed/app/app_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

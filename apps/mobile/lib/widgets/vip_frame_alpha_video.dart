@@ -12,7 +12,7 @@ import 'transparent_artwork_image.dart';
 /// an H.264 MP4 whose frame carries the alpha mask on the LEFT half and
 /// the RGB image on the RIGHT half (VAP v1, no `vapc` box), converted
 /// from the transparent WebM by
-/// ~/workspace/darkvibex-vip-section/alpha-video/webm_to_vap.py.
+/// ~/workspace/vybed-vip-section/alpha-video/webm_to_vap.py.
 ///
 /// Behaviour (matches Vinay's frame rule: a single 5-second animation
 /// that completes and ends calmly, not a loop):

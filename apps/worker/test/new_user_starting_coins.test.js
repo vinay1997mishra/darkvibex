@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
 
-test("new DarkVibeX IDs receive 500000 coins only on first creation", () => {
+test("new VybeD IDs receive 500000 coins only on first creation", () => {
   assert.match(
     worker,
     /VALUES \(\?, \?, 'user', 500000, 120, 0, \?, \?, \?\)/

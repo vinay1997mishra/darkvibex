@@ -1,5 +1,5 @@
-import 'package:darkvibex/vip/vip_visual_assets.dart';
-import 'package:darkvibex/widgets/profile_card_anim_background.dart';
+import 'package:vybed/vip/vip_visual_assets.dart';
+import 'package:vybed/widgets/profile_card_anim_background.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 

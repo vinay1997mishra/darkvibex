@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:darkvibex/games/local_ludo_game.dart';
+import 'package:vybed/games/local_ludo_game.dart';
 
 class _Dice implements Random {
   _Dice(this.values);

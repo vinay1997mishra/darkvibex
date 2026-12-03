@@ -6,16 +6,16 @@ void main() {
   test('global galaxy background is registered and applied at app root', () {
     final pubspec = File('pubspec.yaml').readAsStringSync();
     final theme = File('lib/ui/tinni_style.dart').readAsStringSync();
-    final app = File('lib/app/darkvibex_app.dart').readAsStringSync();
+    final app = File('lib/app/vybed_app.dart').readAsStringSync();
 
     expect(
       pubspec,
       contains('assets/images/darkvibex_global_bg.webp'),
     );
-    expect(theme, contains('class DarkVibeXGlobalBackground'));
+    expect(theme, contains('class VybeDGlobalBackground'));
     expect(theme, contains("AssetImage(assetPath)"));
     expect(theme, contains('scaffoldBackgroundColor: Colors.transparent'));
-    expect(app, contains('DarkVibeXGlobalBackground('));
+    expect(app, contains('VybeDGlobalBackground('));
   });
 
   test('major routed pages no longer use an opaque black scaffold', () {
@@ -37,7 +37,7 @@ void main() {
       expect(
         source,
         isNot(contains('backgroundColor: TinniPalette.black,')),
-        reason: '$path should reveal the global DarkVibeX background',
+        reason: '$path should reveal the global VybeD background',
       );
     }
   });

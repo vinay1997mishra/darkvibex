@@ -8,7 +8,7 @@ void main() {
     final home = File('lib/screens/home_shell.dart').readAsStringSync();
     final api = File('lib/infra/backend_api.dart').readAsStringSync();
 
-    expect(app, contains('darkvibex.owned_room.\$userId'));
+    expect(app, contains('vybed.owned_room.\$userId'));
     expect(app, contains('_readOwnedRoomCache'));
     expect(app, contains('_writeOwnedRoomCache'));
     expect(app, contains('final remoteRooms = await backend.listRooms();'));

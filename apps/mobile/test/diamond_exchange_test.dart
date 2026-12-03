@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:darkvibex/utils/diamond_exchange.dart';
+import 'package:vybed/utils/diamond_exchange.dart';
 
 void main() {
   test('diamond exchange returns 60 percent as whole coins', () {

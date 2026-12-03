@@ -1,4 +1,4 @@
-// DarkVibeX — Medal Types Catalog (all medal series beyond VIP/Rocket)
+// VybeD — Medal Types Catalog (all medal series beyond VIP/Rocket)
 //
 // Every medal series in the app, with its levels, R2 keys and how it is
 // earned. VIP medals (VIP 1-18) live in vip_medal_catalog.js (VIP1-4

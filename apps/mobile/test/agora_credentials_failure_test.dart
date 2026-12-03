@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:darkvibex/infra/agora_rtc.dart';
-import 'package:darkvibex/infra/realtime.dart';
+import 'package:vybed/infra/agora_rtc.dart';
+import 'package:vybed/infra/realtime.dart';
 
 void main() {
   test('Agora credential failure leaves the adapter in a retryable failed state',

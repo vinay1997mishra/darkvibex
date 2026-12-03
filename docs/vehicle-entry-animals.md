@@ -1,11 +1,11 @@
-# DarkVibeX — Vehicle Entry Set (VIP5–18, Tier 1–14)
+# VybeD — Vehicle Entry Set (VIP5–18, Tier 1–14)
 
 Timepass only. No earning, no payout, no price change — all vehicles are
 `price_coins: 0`, exactly like the existing catalog.
 
 ## What was already there
 
-Verified from `vinay1997mishra/darkvibex` (main, read-only — nothing here
+Verified from `vinay1997mishra/vybed` (main, read-only — nothing here
 was pushed to GitHub):
 
 - **VIP system:** VIP1–VIP18 in `apps/worker/src/vip_policy.js` and
@@ -329,7 +329,7 @@ catalog; do not delete them in the same release you add the new ones.
   snippet). Verify the style_id round-trip: catalog → store → room →
   `VehicleEntryEffect`.
 - **No earning:** prices stay 0 on purpose. Do not wire these vehicles to
-  any payout / withdraw flow — DarkVibeX is timepass only by Vinay's decision.
+  any payout / withdraw flow — VybeD is timepass only by Vinay's decision.
 - **No SVGA/Lottie:** do not add SVGA/Lottie assets or packages on merge;
   use video (video_player) / GLB (model_viewer_plus) only.
 

@@ -1,4 +1,4 @@
-// DarkVibeX — Vehicle Entry Catalog v4 (ANIMAL set)
+// VybeD — Vehicle Entry Catalog v4 (ANIMAL set)
 // Complete 14-vehicle set, one per VIP level 5-18 (tier 1-14).
 // This REPLACES the old car/yacht list (Silver Moon Coupe, Sapphire
 // Falcon GT, Emerald Royal Carriage, Starlight Coupe, Neon Comet GT,

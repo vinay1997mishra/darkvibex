@@ -5,11 +5,11 @@
 // month, leader only).
 import 'dart:typed_data';
 
-import 'package:darkvibex/app/app_state.dart';
-import 'package:darkvibex/infra/backend_api.dart';
-import 'package:darkvibex/screens/create_family_screen.dart';
-import 'package:darkvibex/screens/top_families_screen.dart';
-import 'package:darkvibex/screens/mine_social_screens.dart';
+import 'package:vybed/app/app_state.dart';
+import 'package:vybed/infra/backend_api.dart';
+import 'package:vybed/screens/create_family_screen.dart';
+import 'package:vybed/screens/top_families_screen.dart';
+import 'package:vybed/screens/mine_social_screens.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';

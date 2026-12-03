@@ -57,7 +57,7 @@ test("device ban wallet freeze locked-room bypass and complaint notification are
   assert.match(worker, /User feedback \/ complaint/);
   assert.match(backendApi, /x-device-id/);
   assert.match(backendApi, /device_key/);
-  assert.match(appState, /darkvibex\.device_key/);
+  assert.match(appState, /vybed\.device_key/);
   assert.match(appState, /Random\.secure\(\)/);
 });
 

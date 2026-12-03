@@ -581,7 +581,7 @@ class _PersonalProfileScreenState extends State<PersonalProfileScreen> {
               child: Column(
                 children: [
                   ListTile(
-                    title: const Text('DarkVibeX ID'),
+                    title: const Text('VybeD ID'),
                     subtitle: Text(formatPublicUserId(widget.state.publicId)),
                     trailing: IconButton(
                       tooltip: 'Copy ID',

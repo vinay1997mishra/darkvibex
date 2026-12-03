@@ -292,7 +292,7 @@ class _InviteShareScreenState extends State<InviteShareScreen> {
           : '';
 
   String get shareText =>
-      'Join me on DarkVibeX: $inviteLink\n'
+      'Join me on VybeD: $inviteLink\n'
       'Invitation code: $invitationCode\n'
       'If you install from this link, the invitation binds automatically after signup. '
       'Every successful invite earns 800,000 coins once, plus 5% of every recharge the invited friend makes in the next 3 months, in dollars.';
@@ -788,7 +788,7 @@ class _InviteShareScreenState extends State<InviteShareScreen> {
           SizedBox(
             width: 125,
             child: Text(
-              name.isNotEmpty ? name : 'DarkVibeX User',
+              name.isNotEmpty ? name : 'VybeD User',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(

@@ -1,4 +1,4 @@
-// DarkVibeX — Private User-ID Files Catalog
+// VybeD — Private User-ID Files Catalog
 //
 // ALL user info files live in the PRIVATE R2 bucket "darkvibex-id-info"
 // (Vinay, 2026-11-19: "isme hi user ki saari info save hogi ... id no.

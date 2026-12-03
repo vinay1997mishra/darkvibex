@@ -1,4 +1,4 @@
-// DarkVibeX — Game Data Retention (45 days)
+// VybeD — Game Data Retention (45 days)
 //
 // Game data rule (Vinay, 2026-11-19): "game ka data 45 days me
 // automatic delete hogi backup se d1 me se" — the server keeps a backup

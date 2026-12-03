@@ -1563,7 +1563,7 @@ class _CpScreenState extends State<CpScreen> {
         title: const Text('CP Invite'),
         content: const Text(
           'Send a confession invitation to this mutual friend? '
-          'CP Invite costs 20,000,000 DarkVibeX coins. The coins are '
+          'CP Invite costs 20,000,000 VybeD coins. The coins are '
           'not refunded if your friend rejects.',
         ),
         actions: [

@@ -2,11 +2,11 @@
 // section on the Family Detail page opens the full members list, like in
 // the reference video — leader first, then admins, then members, each
 // with coins and last login.
-import 'package:darkvibex/app/app_state.dart';
-import 'package:darkvibex/infra/backend_api.dart';
-import 'package:darkvibex/screens/family_detail_screen.dart';
-import 'package:darkvibex/screens/family_members_screen.dart';
-import 'package:darkvibex/screens/profile_screen.dart';
+import 'package:vybed/app/app_state.dart';
+import 'package:vybed/infra/backend_api.dart';
+import 'package:vybed/screens/family_detail_screen.dart';
+import 'package:vybed/screens/family_members_screen.dart';
+import 'package:vybed/screens/profile_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 

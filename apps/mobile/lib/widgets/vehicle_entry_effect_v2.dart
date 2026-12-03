@@ -1,4 +1,4 @@
-// DarkVibeX — Vehicle Entry Effect v2 (Flutter / Dart snippet)
+// VybeD — Vehicle Entry Effect v2 (Flutter / Dart snippet)
 // ---------------------------------------------------------------------------
 // PURPOSE
 //   The CustomPaint FALLBACK for the animal vehicle entries (VIP5-18,

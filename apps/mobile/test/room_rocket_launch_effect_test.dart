@@ -1,4 +1,4 @@
-import 'package:darkvibex/widgets/room_floating_logos.dart';
+import 'package:vybed/widgets/room_floating_logos.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 

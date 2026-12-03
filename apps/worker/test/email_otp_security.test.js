@@ -47,7 +47,7 @@ async function fixture() {
   sqlite.exec(readFileSync(new URL("../schema.sql", import.meta.url), "utf8"));
   const DB = new D1Mock(sqlite);
   const secret = "email-otp-security-test-secret";
-  const env = { DB, SESSION_SECRET: secret, RESEND_API_KEY: "test-key", EMAIL_FROM: "test@darkvibex.test" };
+  const env = { DB, SESSION_SECRET: secret, RESEND_API_KEY: "test-key", EMAIL_FROM: "test@vybed.test" };
   const request = async (path, { method = "GET", body } = {}) => {
     const headers = new Headers();
     if (body != null) headers.set("content-type", "application/json");

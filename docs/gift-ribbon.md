@@ -47,7 +47,7 @@ is part of the banner.
   per-tier centre-panel colours) and
   `apps/mobile/lib/widgets/gift_ribbon_banner.dart` (`GiftRibbonBanner`).
   The widget mirrors the verified previews
-  (`~/workspace/darkvibex-vip-section/gift-ribbons/make_previews.py`):
+  (`~/workspace/vybed-vip-section/gift-ribbons/make_previews.py`):
   centre panel x 0.315-0.685, y 0.40-0.72 of the image; VIP level BIG
   and bold (120pt at 2736px wide), sender -> receiver (72pt), gift name
   (52pt). Panel colours: tier 1 gold plaque + dark bronze text; tiers

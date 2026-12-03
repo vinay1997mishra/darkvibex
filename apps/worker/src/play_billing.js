@@ -44,7 +44,7 @@ async function recordInviteRechargeCommission(db, userId, token, usdCents, ts) {
       ts,
     });
   } catch (error) {
-    console.error("DarkVibeX invite recharge commission failed", {
+    console.error("VybeD invite recharge commission failed", {
       userId,
       token,
       error: String(error?.message ?? error),
@@ -52,7 +52,7 @@ async function recordInviteRechargeCommission(db, userId, token, usdCents, ts) {
   }
 }
 
-export const PLAY_PACKAGE_NAME = "com.darkvibex.app";
+export const PLAY_PACKAGE_NAME = "com.vybed.app";
 
 // $1 = Rs.110 (Vinay's set rate, not the market rate). usd_value is the
 // $ amount the EXP rule (150 EXP per $1) is based on; the INR price is
@@ -473,7 +473,7 @@ export async function revokePlayPurchase(db, purchaseToken, ts = Date.now()) {
   try {
     await reverseRechargeInviteCommission(db, { purchaseToken: token, ts });
   } catch (error) {
-    console.error("DarkVibeX invite commission reversal failed", {
+    console.error("VybeD invite commission reversal failed", {
       token,
       error: String(error?.message ?? error),
     });
@@ -545,7 +545,7 @@ export async function handlePlayWebhook(db, env, authorization, body) {
     return { ok: true, ignored: "bad_notification" };
   }
   if (notification.packageName && notification.packageName !== PLAY_PACKAGE_NAME) {
-    console.error("DarkVibeX Play webhook wrong package", String(notification.packageName));
+    console.error("VybeD Play webhook wrong package", String(notification.packageName));
     return { ok: true, ignored: "wrong_package" };
   }
   // Test notification sent from Play Console (Monetization setup).

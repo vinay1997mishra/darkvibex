@@ -81,7 +81,7 @@ class _GameRoomLobbyScreenState extends State<GameRoomLobbyScreen> {
     if (name == null || name.isEmpty || !mounted) return;
     if (!widget.state.backendConnected) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Connect to DarkVibeX and try again.')),
+        const SnackBar(content: Text('Connect to VybeD and try again.')),
       );
       return;
     }

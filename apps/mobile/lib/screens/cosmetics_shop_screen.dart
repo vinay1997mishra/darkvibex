@@ -198,7 +198,7 @@ class _CosmeticsShopScreenState extends State<CosmeticsShopScreen> {
         content: TextField(
           controller: controller,
           decoration:
-              const InputDecoration(labelText: 'Recipient DarkVibeX ID'),
+              const InputDecoration(labelText: 'Recipient VybeD ID'),
         ),
         actions: [
           TextButton(
@@ -504,7 +504,7 @@ class _CosmeticsShopScreenState extends State<CosmeticsShopScreen> {
         width: double.infinity,
         child: ModelViewer(
           src: widget.state.backend.fileUrl(glbKey),
-          alt: item['name']?.toString() ?? 'DarkVibeX 3D asset',
+          alt: item['name']?.toString() ?? 'VybeD 3D asset',
           backgroundColor: const Color(0xFF100D1B),
           autoRotate: true,
           autoPlay: true,

@@ -4,7 +4,7 @@ class RoomForegroundServiceBridge {
   const RoomForegroundServiceBridge();
 
   static const MethodChannel _channel =
-      MethodChannel('darkvibex/room_service');
+      MethodChannel('vybed/room_service');
 
   Future<bool> start() async {
     try {

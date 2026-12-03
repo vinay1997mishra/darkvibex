@@ -1,4 +1,4 @@
-enum DarkVibeXRole {
+enum VybeDRole {
   user,
   roomOwner,
   roomAdmin,
@@ -17,21 +17,21 @@ class RolePolicy {
     'bd',
   };
 
-  static DarkVibeXRole parse(String? raw) {
+  static VybeDRole parse(String? raw) {
     final normalized = (raw ?? '').trim().toLowerCase();
 
     if (blockedLegacyRoles.contains(normalized)) {
-      throw StateError('Legacy hierarchy role is not supported by DarkVibeX.');
+      throw StateError('Legacy hierarchy role is not supported by VybeD.');
     }
 
     return switch (normalized) {
-      'room_owner' => DarkVibeXRole.roomOwner,
-      'room_admin' => DarkVibeXRole.roomAdmin,
-      'moderator' => DarkVibeXRole.moderator,
-      'coin_seller' => DarkVibeXRole.coinSeller,
-      'merchant' => DarkVibeXRole.merchant,
-      'platform_owner' => DarkVibeXRole.platformOwner,
-      _ => DarkVibeXRole.user,
+      'room_owner' => VybeDRole.roomOwner,
+      'room_admin' => VybeDRole.roomAdmin,
+      'moderator' => VybeDRole.moderator,
+      'coin_seller' => VybeDRole.coinSeller,
+      'merchant' => VybeDRole.merchant,
+      'platform_owner' => VybeDRole.platformOwner,
+      _ => VybeDRole.user,
     };
   }
 }

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:darkvibex/games/ludo_game.dart';
+import 'package:vybed/games/ludo_game.dart';
 
 Map<String, dynamic> _state({
   Object? playerCount,

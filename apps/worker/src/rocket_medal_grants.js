@@ -1,4 +1,4 @@
-// DarkVibeX — Rocket medal grants (Top 1/2/3 on a rocket launch).
+// VybeD — Rocket medal grants (Top 1/2/3 on a rocket launch).
 //
 // Rocket medals (Rocket 1-18, rocket-medals/ on R2, gold "LV.N"
 // ribbons) are PERMANENT (Vinay, 2026-11-19: cumulative/one-time,

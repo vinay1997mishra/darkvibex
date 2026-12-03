@@ -12,7 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   final source = File(
-    'android/app/src/main/kotlin/com/darkvibex/app/MainActivity.kt',
+    'android/app/src/main/kotlin/com/vybed/app/MainActivity.kt',
   ).readAsStringSync();
 
   test('BLUETOOTH_CONNECT is checked on its own, not just via the mic', () {

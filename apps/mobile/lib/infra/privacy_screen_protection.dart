@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 class PrivacyScreenProtection {
   PrivacyScreenProtection._();
 
-  static const MethodChannel _channel = MethodChannel('darkvibex/privacy');
+  static const MethodChannel _channel = MethodChannel('vybed/privacy');
   static final Set<Object> _protectedViews = <Object>{};
 
   static Future<void> setProtected(Object scope, bool protected) async {

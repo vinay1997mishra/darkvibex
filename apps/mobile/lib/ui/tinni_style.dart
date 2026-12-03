@@ -37,8 +37,8 @@ abstract final class TinniPalette {
 }
 
 
-/// Semantic, non-yellow accent colours used for DarkVibeX feature logos.
-abstract final class DarkVibeXIconPalette {
+/// Semantic, non-yellow accent colours used for VybeD feature logos.
+abstract final class VybeDIconPalette {
   static const cyan = Color(0xFF53D9FF);
   static const electricBlue = Color(0xFF4BA8FF);
   static const violet = Color(0xFF8B7CFF);
@@ -47,20 +47,20 @@ abstract final class DarkVibeXIconPalette {
   static const mint = Color(0xFF62FFD1);
   static const coral = Color(0xFFFF6F91);
 
-  static DarkVibeXIconAccent forIcon(IconData icon) {
+  static VybeDIconAccent forIcon(IconData icon) {
     if (icon == Icons.groups_rounded ||
         icon == Icons.group_rounded ||
         icon == Icons.mic_rounded ||
         icon == Icons.mic_external_on_rounded ||
         icon == Icons.headset_mic_rounded ||
         icon == Icons.meeting_room_rounded) {
-      return const DarkVibeXIconAccent(cyan, electricBlue);
+      return const VybeDIconAccent(cyan, electricBlue);
     }
     if (icon == Icons.explore_rounded ||
         icon == Icons.search_rounded ||
         icon == Icons.navigation_rounded ||
         icon == Icons.auto_awesome_rounded) {
-      return const DarkVibeXIconAccent(violet, lavender);
+      return const VybeDIconAccent(violet, lavender);
     }
     if (icon == Icons.mail_rounded ||
         icon == Icons.chat_rounded ||
@@ -68,25 +68,25 @@ abstract final class DarkVibeXIconPalette {
         icon == Icons.forum_rounded ||
         icon == Icons.send_rounded ||
         icon == Icons.sms_rounded) {
-      return const DarkVibeXIconAccent(electricBlue, cyan);
+      return const VybeDIconAccent(electricBlue, cyan);
     }
     if (icon == Icons.call_rounded ||
         icon == Icons.call_end_rounded ||
         icon == Icons.call_made_rounded ||
         icon == Icons.call_received_rounded) {
-      return const DarkVibeXIconAccent(mint, cyan);
+      return const VybeDIconAccent(mint, cyan);
     }
     if (icon == Icons.person_rounded ||
         icon == Icons.face_rounded ||
         icon == Icons.account_circle_rounded ||
         icon == Icons.badge_rounded) {
-      return const DarkVibeXIconAccent(pink, violet);
+      return const VybeDIconAccent(pink, violet);
     }
     if (icon == Icons.favorite_rounded ||
         icon == Icons.card_giftcard_rounded ||
         icon == Icons.redeem_rounded ||
         icon == Icons.favorite_border_rounded) {
-      return const DarkVibeXIconAccent(pink, coral);
+      return const VybeDIconAccent(pink, coral);
     }
     if (icon == Icons.diamond_rounded ||
         icon == Icons.workspace_premium_rounded ||
@@ -94,30 +94,30 @@ abstract final class DarkVibeXIconPalette {
         icon == Icons.emoji_events_rounded ||
         icon == Icons.rocket_launch_rounded ||
         icon == Icons.stars_rounded) {
-      return const DarkVibeXIconAccent(violet, cyan);
+      return const VybeDIconAccent(violet, cyan);
     }
     if (icon == Icons.account_balance_wallet_rounded ||
         icon == Icons.currency_exchange_rounded ||
         icon == Icons.monetization_on_rounded ||
         icon == Icons.payments_rounded) {
-      return const DarkVibeXIconAccent(cyan, electricBlue);
+      return const VybeDIconAccent(cyan, electricBlue);
     }
     if (icon == Icons.notifications_rounded ||
         icon == Icons.notifications_active_rounded ||
         icon == Icons.notifications_none_rounded) {
-      return const DarkVibeXIconAccent(lavender, electricBlue);
+      return const VybeDIconAccent(lavender, electricBlue);
     }
     if (icon == Icons.settings_rounded ||
         icon == Icons.tune_rounded ||
         icon == Icons.build_rounded) {
-      return const DarkVibeXIconAccent(electricBlue, violet);
+      return const VybeDIconAccent(electricBlue, violet);
     }
-    return const DarkVibeXIconAccent(violet, cyan);
+    return const VybeDIconAccent(violet, cyan);
   }
 }
 
-class DarkVibeXIconAccent {
-  const DarkVibeXIconAccent(this.primary, this.secondary);
+class VybeDIconAccent {
+  const VybeDIconAccent(this.primary, this.secondary);
 
   final Color primary;
   final Color secondary;
@@ -222,7 +222,7 @@ class TinniGlowIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = DarkVibeXIconPalette.forIcon(icon);
+    final semantic = VybeDIconPalette.forIcon(icon);
     final primary = accentColor ?? semantic.primary;
     final secondary = secondaryColor ?? semantic.secondary;
 
@@ -299,8 +299,8 @@ class TinniPanel extends StatelessWidget {
   }
 }
 
-class DarkVibeXGlobalBackground extends StatelessWidget {
-  const DarkVibeXGlobalBackground({
+class VybeDGlobalBackground extends StatelessWidget {
+  const VybeDGlobalBackground({
     super.key,
     required this.child,
   });

@@ -9,7 +9,7 @@ void main() {
     expect(lamp, isNot(contains('BackendApi.origin')));
     expect(lamp, isNot(contains('workers.dev')));
     expect(lamp, isNot(contains('mishrajii')));
-    expect(lamp, isNot(contains('darkvibex.app')));
+    expect(lamp, isNot(contains('vybed.app')));
     expect(lamp, contains('Room ID'));
   });
 

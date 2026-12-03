@@ -178,7 +178,7 @@ class _CustomAssetEffectPlaybackState extends State<CustomAssetEffectPlayback> {
           height: 420,
           child: ModelViewer(
             src: widget.backend.fileUrl(glb),
-            alt: 'DarkVibeX custom 3D entrance effect',
+            alt: 'VybeD custom 3D entrance effect',
             backgroundColor: const Color(0x00000000),
             autoRotate: true,
             autoPlay: true,

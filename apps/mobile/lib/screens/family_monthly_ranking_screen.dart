@@ -6,8 +6,8 @@
 // purple+gold.
 import 'dart:async';
 
-import 'package:darkvibex/app/app_state.dart';
-import 'package:darkvibex/infra/backend_api.dart';
+import 'package:vybed/app/app_state.dart';
+import 'package:vybed/infra/backend_api.dart';
 import 'package:material_ui/material_ui.dart';
 import 'family_common.dart';
 

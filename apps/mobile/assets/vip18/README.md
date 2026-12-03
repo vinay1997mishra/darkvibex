@@ -1,4 +1,4 @@
-# DarkVibeX VIP 1–18 Entrance and Full Profile Cards
+# VybeD VIP 1–18 Entrance and Full Profile Cards
 
 This feature includes 36 separate SVG assets:
 - `entrance_vip_01.svg` … `entrance_vip_18.svg`

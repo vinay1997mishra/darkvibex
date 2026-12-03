@@ -1,8 +1,8 @@
-# DarkVibeX
+# VybeD
 
 - Room identity/UI update: stable 7-digit Profile ID = Room ID, compact 36–42 seats, cleaned room DP menu and notice labels.
 
-DarkVibeX is a clean-room social voice-room app base derived from the proven Tinni Star architecture, with a new app identity and no Agency, BD, or Host business hierarchy.
+VybeD is a clean-room social voice-room app base derived from the proven Tinni Star architecture, with a new app identity and no Agency, BD, or Host business hierarchy.
 
 ## Core direction
 - Voice rooms, seats, chat, profiles, gifts, games, wallet, moderation and realtime transport.
@@ -11,7 +11,7 @@ DarkVibeX is a clean-room social voice-room app base derived from the proven Tin
 - No Agency / BD / Host role, payout, target, invite, hierarchy, or dashboard flows.
 - No secrets committed to the repository.
 
-Working Android package: `com.darkvibex.app`.
+Working Android package: `com.vybed.app`.
 
 ## Deployment
 Cloudflare Workers Builds is connected to the `main` branch. Production Worker source lives in `apps/worker`.
@@ -25,6 +25,6 @@ Cloudflare Workers Builds is connected to the `main` branch. Production Worker s
 
 ## Latest stability fix (2026-10-21)
 
-- Persisted DarkVibeX accounts refresh expired access tokens without changing the user's ID.
+- Persisted VybeD accounts refresh expired access tokens without changing the user's ID.
 - My Room is refreshed before the app offers room creation, preventing a stale local list from suggesting a duplicate room.
 - Room exit remains separate from account sign-out.

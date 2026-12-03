@@ -805,7 +805,7 @@ async function requireSession(request, env, expectedUserId) {
     if (code === "user_banned" || code === "user_suspended") {
       return json({ ok: false, error: code }, { status: 403 });
     }
-    console.error("DarkVibeX session policy check failed", code);
+    console.error("VybeD session policy check failed", code);
     return json({ ok: false, error: "session_policy_check_failed" }, { status: 503 });
   }
   const deviceKey=String(request.headers.get("x-device-id") ?? "").trim().slice(0,500);
@@ -826,7 +826,7 @@ async function requireSession(request, env, expectedUserId) {
         `UPDATE owner_user_devices SET last_seen_at=? WHERE device_key=? AND user_id=?`
       ).bind(now(),deviceKey,actor).run();
     }catch(error){
-      console.error("DarkVibeX device identity mapping failed",String(error?.message ?? error));
+      console.error("VybeD device identity mapping failed",String(error?.message ?? error));
     }
   }
   return null;
@@ -1577,7 +1577,7 @@ async function decorateMessagesWithVipChatBox(db, messages) {
   return rows;
 }
 
-const DARKVIBEX_SUPPORTED_LANGUAGES = new Set([
+const VYBED_SUPPORTED_LANGUAGES = new Set([
   "English",
   "Hindi",
   "Urdu",
@@ -1789,7 +1789,7 @@ async function ensureUserPublicId(db, userId) {
 async function ensureUser(
   db,
   userId,
-  displayName = "DarkVibeX User",
+  displayName = "VybeD User",
   profileSetupRequired = false,
 ) {
   await ensureUsersSchema(db);
@@ -3347,7 +3347,7 @@ function randomSixDigitOtp() {
   return String(values[0] % 1000000).padStart(6,"0");
 }
 
-async function sendDarkVibeXOtp(env,email,otp,purpose) {
+async function sendVybeDOtp(env,email,otp,purpose) {
   if(!env.RESEND_API_KEY||!env.EMAIL_FROM) throw new Error("email_otp_not_configured");
   const label=purpose==="reset" ? "password reset" : "account verification";
   const response=await fetch("https://api.resend.com/emails",{
@@ -3359,10 +3359,10 @@ async function sendDarkVibeXOtp(env,email,otp,purpose) {
     body:JSON.stringify({
       from:String(env.EMAIL_FROM),
       to:[email],
-      subject:"DarkVibeX verification code",
+      subject:"VybeD verification code",
       html:
         '<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px">'+
-        '<h2>DarkVibeX</h2><p>Your '+label+' code is:</p>'+
+        '<h2>VybeD</h2><p>Your '+label+' code is:</p>'+
         '<div style="font-size:32px;font-weight:800;letter-spacing:8px">'+otp+'</div>'+
         '<p>This code expires in 10 minutes. Do not share it.</p></div>',
     }),
@@ -3406,7 +3406,7 @@ async function startEmailOtp(db,env,emailValue,purposeValue) {
     "INSERT INTO email_otp_requests(id,email,purpose,otp_hash,expires_at,attempts,verified,created_at) VALUES(?,?,?,?,?,0,0,?)"
   ).bind(requestId,email,purpose,otpHash,createdAt+10*60*1000,createdAt).run();
   try {
-    await sendDarkVibeXOtp(env,email,otp,purpose);
+    await sendVybeDOtp(env,email,otp,purpose);
   } catch(error) {
     await db.prepare("DELETE FROM email_otp_requests WHERE id=?").bind(requestId).run();
     throw error;
@@ -4863,7 +4863,7 @@ async function sendDirectMessagePush(
   const sender = await db.prepare(
     "SELECT display_name FROM users WHERE id=? LIMIT 1"
   ).bind(senderUserId).first();
-  const senderName = String(sender?.display_name ?? "DarkVibeX user").slice(0, 80);
+  const senderName = String(sender?.display_name ?? "VybeD user").slice(0, 80);
   const safePreview = String(preview ?? "").trim().slice(0, 180) || "You received a new message.";
 
   const auth = await fcmAccess(env);
@@ -4910,13 +4910,13 @@ async function sendDirectMessagePush(
             "DELETE FROM push_devices WHERE token=?"
           ).bind(token).run();
         }
-        console.error("DarkVibeX FCM send failed", {
+        console.error("VybeD FCM send failed", {
           receiverUserId,
           status: response.status,
           error: errorText.slice(0, 300),
         });
       } catch (error) {
-        console.error("DarkVibeX FCM request failed", {
+        console.error("VybeD FCM request failed", {
           receiverUserId,
           error: String(error?.message ?? error),
         });
@@ -5069,7 +5069,7 @@ async function sendCallPush(env, db, { receiverUserId, callerUserId, callId, kin
   const caller = await db.prepare(
     "SELECT display_name FROM users WHERE id=? LIMIT 1"
   ).bind(callerUserId).first();
-  const callerName = String(caller?.display_name ?? "DarkVibeX user").slice(0, 80);
+  const callerName = String(caller?.display_name ?? "VybeD user").slice(0, 80);
   const auth = await fcmAccess(env);
   if (!auth) return;
 
@@ -5118,14 +5118,14 @@ async function sendCallPush(env, db, { receiverUserId, callerUserId, callId, kin
             "DELETE FROM push_devices WHERE token=?"
           ).bind(token).run();
         }
-        console.error("DarkVibeX call push failed", {
+        console.error("VybeD call push failed", {
           receiverUserId,
           kind,
           status: response.status,
           error: errorText.slice(0, 300),
         });
       } catch (error) {
-        console.error("DarkVibeX call push request failed", {
+        console.error("VybeD call push request failed", {
           receiverUserId,
           kind,
           error: String(error?.message ?? error),
@@ -6503,8 +6503,8 @@ async function handleApi(request, env, url) {
         if(userId) throw new Error("email_already_registered");
         const digest=await sha256Hex(email);
         userId="e_"+digest.slice(0,20);
-        const displayName=String(body.display_name ?? "DarkVibeX User").trim().slice(0,60);
-        await ensureUser(db,userId,displayName || "DarkVibeX User");
+        const displayName=String(body.display_name ?? "VybeD User").trim().slice(0,60);
+        await ensureUser(db,userId,displayName || "VybeD User");
       } else if(!userId) {
         throw new Error("email_account_not_found");
       }
@@ -6629,7 +6629,7 @@ async function handleApi(request, env, url) {
 
     // If this Google account was not linked before, reuse an existing verified
     // email/password account with the same verified email instead of silently
-    // creating a second DarkVibeX ID. Google email verification is enforced by
+    // creating a second VybeD ID. Google email verification is enforced by
     // verifyGoogleIdToken() above.
     let matchedExistingEmailAccount = false;
     const verifiedEmail = normalizeEmail(claims.email ?? "");
@@ -6674,13 +6674,13 @@ async function handleApi(request, env, url) {
     if (!userId) userId = "g_" + subject;
 
     const displayName = String(
-      claims.name ?? claims.given_name ?? claims.email ?? "DarkVibeX User"
+      claims.name ?? claims.given_name ?? claims.email ?? "VybeD User"
     ).trim().slice(0, 60);
 
     let user;
     try {
       // When attaching Google to an existing email ID, preserve its current
-      // DarkVibeX name/profile instead of replacing it with Google's display name.
+      // VybeD name/profile instead of replacing it with Google's display name.
       user = await ensureUser(
         db,
         userId,
@@ -6871,7 +6871,7 @@ async function handleApi(request, env, url) {
     if (hasGender && !new Set(["male","female"]).has(gender)) {
       return json({ ok:false,error:"invalid_gender" }, { status:400 });
     }
-    if (hasLanguage && !DARKVIBEX_SUPPORTED_LANGUAGES.has(language)) {
+    if (hasLanguage && !VYBED_SUPPORTED_LANGUAGES.has(language)) {
       return json({ ok:false,error:"unsupported_language" }, { status:400 });
     }
     // Strong security (Vinay, 2026-11-22): no gaaliyan, porn or
@@ -7015,7 +7015,7 @@ async function handleApi(request, env, url) {
     const authError = await requireSession(request, env, userId);
     if (authError) return authError;
     if (!userId) return json({ ok:false,error:"user_id_required" }, { status:400 });
-    if (!DARKVIBEX_SUPPORTED_LANGUAGES.has(language)) {
+    if (!VYBED_SUPPORTED_LANGUAGES.has(language)) {
       return json({ ok:false,error:"unsupported_language" }, { status:400 });
     }
     await ensureUsersSchema(db);
@@ -8110,7 +8110,7 @@ async function handleApi(request, env, url) {
     const vipOnlyLevel =
       body.vip_only === 5 ? 5 : body.vip_only === 1 || body.vip_only === true ? 1 : 0;
 
-    await ensureUser(db, ownerId, String(body.owner_name ?? "DarkVibeX User"));
+    await ensureUser(db, ownerId, String(body.owner_name ?? "VybeD User"));
     await ensureUserAllowed(db, ownerId);
     if (vipOnlyLevel > 0) {
       const ownerVip = await getVipStatus(db, ownerId);
@@ -8228,7 +8228,7 @@ async function handleApi(request, env, url) {
     if (!userId) return json({ ok: false, error: "user_id_required" }, { status: 400 });
     const authError = await requireSession(request, env, userId);
     if (authError) return authError;
-    await ensureUser(db, userId, String(body.display_name ?? "DarkVibeX User"));
+    await ensureUser(db, userId, String(body.display_name ?? "VybeD User"));
     await ensureUserAllowed(db, userId);
     await ensureOwnerControlSchema(db);
     await ensureRoomSettingsTable(db);
@@ -9237,7 +9237,7 @@ async function loadRoomGiftEventsState(db, roomId, viewerId, after, afterId, eve
     } catch (error) {
       const code = String(error?.message ?? error);
       if (code === "webhook_unauthorized") return json({ ok: false, error: code }, { status: 401 });
-      console.error("DarkVibeX Play webhook failed", code);
+      console.error("VybeD Play webhook failed", code);
       return json({ ok: false, error: "webhook_failed" }, { status: 500 });
     }
   }
@@ -9303,7 +9303,7 @@ async function loadRoomGiftEventsState(db, roomId, viewerId, after, afterId, eve
         preview: textValue || (imageKey ? "📷 Photo" : "You received a new message."),
       });
     } catch (error) {
-      console.error("DarkVibeX message push failed", {
+      console.error("VybeD message push failed", {
         receiver,
         messageId,
         error: String(error?.message ?? error),
@@ -9869,7 +9869,7 @@ async function loadRoomGiftEventsState(db, roomId, viewerId, after, afterId, eve
       });
     } catch (error) {
       warnings.push("vip_exp_failed");
-      console.error("DarkVibeX seller EXP award failed", {
+      console.error("VybeD seller EXP award failed", {
         receiverId, transferId,
         error: String(error?.message ?? error),
       });
@@ -9892,7 +9892,7 @@ async function loadRoomGiftEventsState(db, roomId, viewerId, after, afterId, eve
       }
     } catch (error) {
       warnings.push("invite_dollar_commission_failed");
-      console.error("DarkVibeX invite dollar commission failed", {
+      console.error("VybeD invite dollar commission failed", {
         receiverId, transferId,
         error: String(error?.message ?? error),
       });
@@ -10324,7 +10324,7 @@ async function loadRoomGiftEventsState(db, roomId, viewerId, after, afterId, eve
         callId,
       });
     } catch (error) {
-      console.error("DarkVibeX incoming call push failed", {
+      console.error("VybeD incoming call push failed", {
         callId,
         error: String(error?.message ?? error),
       });
@@ -12101,21 +12101,21 @@ export default {
     if (inviteLandingMatch && request.method === "GET") {
       const invitationCode = inviteLandingMatch[1];
       const playUrl =
-        "https://play.google.com/store/apps/details?id=com.darkvibex.app&referrer=" +
+        "https://play.google.com/store/apps/details?id=com.vybed.app&referrer=" +
         encodeURIComponent("invite_code=" + invitationCode);
       const intentUrl =
         "intent://invite/" + invitationCode +
-        "#Intent;scheme=darkvibex;package=com.darkvibex.app;S.browser_fallback_url=" +
+        "#Intent;scheme=vybed;package=com.vybed.app;S.browser_fallback_url=" +
         encodeURIComponent(playUrl) + ";end";
       // Direct custom-scheme link: some in-app browsers (e.g. WhatsApp)
-      // do not follow intent:// URLs, but do open darkvibex:// links.
-      const directUrl = "darkvibex://invite/" + invitationCode;
+      // do not follow intent:// URLs, but do open vybed:// links.
+      const directUrl = "vybed://invite/" + invitationCode;
       const html = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Join DarkVibeX</title>
+<title>Join VybeD</title>
 <style>
 body{margin:0;background:#26040a;color:#fff;font-family:system-ui,-apple-system,sans-serif;display:grid;min-height:100vh;place-items:center}
 .card{width:min(92vw,420px);background:#5b0712;border:1px solid #f3ba35;border-radius:20px;padding:26px;text-align:center;box-shadow:0 20px 60px #0008}
@@ -12127,10 +12127,10 @@ small{display:block;color:#ffd7b0;margin-top:16px;line-height:1.45}
 </head>
 <body>
 <div class="card">
-<h1>DarkVibeX Invite</h1>
+<h1>VybeD Invite</h1>
 <div>Invitation code</div>
 <div class="code">${invitationCode}</div>
-<a class="open" href="${intentUrl}">Open DarkVibeX</a>
+<a class="open" href="${intentUrl}">Open VybeD</a>
 <a class="open" href="${directUrl}">Open in app (direct link)</a>
 <a class="store" href="${playUrl}">Download from Google Play</a>
 <small>If the app does not open, copy the code above and paste it on the Share screen after signup — the inviter only gets the reward once the code is linked.</small>

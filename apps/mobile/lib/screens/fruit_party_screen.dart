@@ -1148,7 +1148,7 @@ class _FruitPartyScreenState extends State<FruitPartyScreen> {
                     icon: const Icon(
                       Icons.close,
                       size: 20,
-                      color: DarkVibeXIconPalette.pink,
+                      color: VybeDIconPalette.pink,
                     ),
                   ),
                 ],

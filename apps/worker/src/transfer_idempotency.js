@@ -1,4 +1,4 @@
-// DarkVibeX — idempotent money transfers + wallet PIN throttling.
+// VybeD — idempotent money transfers + wallet PIN throttling.
 //
 // Wallet audit 2026-11-22 (H1, M6): a client retry / double-tap /
 // replay of a Coin Seller transfer used to double-debit, double-credit

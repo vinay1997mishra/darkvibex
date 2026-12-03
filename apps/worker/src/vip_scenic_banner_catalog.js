@@ -1,4 +1,4 @@
-// DarkVibeX — VIP Scenic Banner Catalog (profile banners, VIP1-4)
+// VybeD — VIP Scenic Banner Catalog (profile banners, VIP1-4)
 //
 // One wide scenic/profile banner per VIP level 1-4: a gold-framed
 // picture with the level animal and a big gold "VIP N", transparent

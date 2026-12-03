@@ -7,9 +7,9 @@ import '../app/app_state.dart';
 class MessagePushService {
   MessagePushService();
 
-  static const MethodChannel _channel = MethodChannel('darkvibex/push');
+  static const MethodChannel _channel = MethodChannel('vybed/push');
   static const bool buildConfigured = bool.fromEnvironment(
-    'DARKVIBEX_PUSH_CONFIGURED',
+    'VYBED_PUSH_CONFIGURED',
     defaultValue: false,
   );
 
@@ -87,9 +87,9 @@ class MessagePushService {
     } on MissingPluginException {
       // Non-Android/test environments intentionally have no native push bridge.
     } on PlatformException catch (error) {
-      debugPrint('DarkVibeX push registration failed: ${error.code}');
+      debugPrint('VybeD push registration failed: ${error.code}');
     } catch (error) {
-      debugPrint('DarkVibeX push registration failed: $error');
+      debugPrint('VybeD push registration failed: $error');
     } finally {
       _syncing = false;
     }

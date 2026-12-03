@@ -6,7 +6,7 @@ const ownerApi = await readFile(new URL("../src/owner_api.js", import.meta.url),
 const panelHtml = await readFile(new URL("../../owner_panel/index.html", import.meta.url), "utf8");
 const panelApp = await readFile(new URL("../../owner_panel/app.js", import.meta.url), "utf8");
 
-test("DarkVibeX owner panel exposes Tinni-style master controls without legacy hierarchy routes", () => {
+test("VybeD owner panel exposes Tinni-style master controls without legacy hierarchy routes", () => {
   assert.match(ownerApi, /owner_treasury/);
   assert.match(ownerApi, /handleTreasury/);
   assert.match(ownerApi, /treasury_send/);

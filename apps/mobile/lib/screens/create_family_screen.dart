@@ -3,8 +3,8 @@
 // background as the v9 Family main page (family_bg_light.png) — NOT the
 // other app's dark background. Cost 90,000,000 coins, free for Wealth
 // Level >= 30 or VIP Level >= 6 (same numbers as the worker).
-import 'package:darkvibex/app/app_state.dart';
-import 'package:darkvibex/infra/backend_api.dart';
+import 'package:vybed/app/app_state.dart';
+import 'package:vybed/infra/backend_api.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';

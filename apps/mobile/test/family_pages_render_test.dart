@@ -16,13 +16,13 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:darkvibex/app/app_state.dart';
-import 'package:darkvibex/infra/backend_api.dart';
-import 'package:darkvibex/screens/family_detail_screen.dart';
-import 'package:darkvibex/screens/family_join_screen.dart';
-import 'package:darkvibex/screens/family_monthly_ranking_screen.dart';
-import 'package:darkvibex/screens/mine_social_screens.dart';
-import 'package:darkvibex/ui/tinni_style.dart';
+import 'package:vybed/app/app_state.dart';
+import 'package:vybed/infra/backend_api.dart';
+import 'package:vybed/screens/family_detail_screen.dart';
+import 'package:vybed/screens/family_join_screen.dart';
+import 'package:vybed/screens/family_monthly_ranking_screen.dart';
+import 'package:vybed/screens/mine_social_screens.dart';
+import 'package:vybed/ui/tinni_style.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';

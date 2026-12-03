@@ -1,4 +1,4 @@
-# DarkVibeX premium medal collection
+# VybeD premium medal collection
 
 This collection contains **18 individual transparent SVG assets** (VIP 1–18). Each file has its own silhouette, tier palette, metal treatment and decorative motif. The assets remain separate and scalable rather than being flattened into a contact sheet.
 

@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:darkvibex/screens/vip_section_screen.dart';
-import 'package:darkvibex/widgets/vip_tag_image.dart';
+import 'package:vybed/screens/vip_section_screen.dart';
+import 'package:vybed/widgets/vip_tag_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -49,7 +49,7 @@ void main() {
       (tester) async {
     await pumpScreen(tester);
     expect(find.text('Exp 110% Speed up'), findsOneWidget);
-    expect(find.text('Not in DarkVibeX'), findsNothing);
+    expect(find.text('Not in VybeD'), findsNothing);
     expect(find.text('More Profile Background'), findsNothing);
   });
 

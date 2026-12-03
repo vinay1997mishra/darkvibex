@@ -1,4 +1,4 @@
-// DarkVibeX — D1 Space Retention
+// VybeD — D1 Space Retention
 //
 // D1 space rule (Vinay, 2026-11-19): "D1 ka data bhi bachana hai jo
 // bhi jaruri nhi hai wo delete ho jana chahiye ki isme ka space full

@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../lib/vip/vip_policy.dart';
 
 void main() {
-  test('DarkVibeX VIP has exactly 18 levels', () {
+  test('VybeD VIP has exactly 18 levels', () {
     expect(VipPolicy.levels.length, 18);
     expect(VipPolicy.maxLevel, 18);
     expect(VipPolicy.ruleFor(18)?.validityDays, 60);
