@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DarkVibeX 5D Engine — SVGA Vehicle</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; background: #1a1230; }
+  body {
+    font-family: Arial, sans-serif; color: #fff;
+    background: radial-gradient(circle at 50% 0%, #6b21a8 0%, #4c1d95 35%, #2a2140 70%, #1a1230 100%);
+  }
+  #stage { position: fixed; inset: 0; }
+  #stage canvas { display: block; }
+  .hud { position: fixed; left: 0; right: 0; pointer-events: none; z-index: 5; }
+  .hud.top { top: 0; padding: 18px 16px 0; text-align: center; }
+  .hud.top h1 {
+    font-size: 24px; font-weight: 900; letter-spacing: 2px; color: #ffd700;
+    text-shadow: 0 2px 14px rgba(255,215,0,.6);
+  }
+  .hud.top p { font-size: 12px; color: #e8d9ff; margin-top: 5px; letter-spacing: 2px; }
+  .hud.top p b { color: #ffd700; }
+  .hud.status {
+    top: 92px; left: 16px; right: auto;
+    font-size: 11px; line-height: 1.7; color: #ffe27a;
+    background: rgba(0,0,0,.45); border: 1px solid rgba(255,215,0,.4);
+    border-radius: 8px; padding: 8px 10px; font-weight: 700;
+  }
+  .hud.hint {
+    bottom: 24px; text-align: center; font-size: 12px; color: #fff;
+    text-shadow: 0 1px 6px rgba(0,0,0,.8);
+  }
+  #fallback {
+    display: none; position: fixed; inset: 0; z-index: 10;
+    align-items: center; justify-content: center; text-align: center;
+    background: #1a1230; color: #ffd700; font-size: 15px; line-height: 1.6; padding: 24px;
+  }
+</style>
+</head>
+<body>
+  <div id="stage"></div>
+
+  <div class="hud top">
+    <h1>5D ENGINE &middot; SVGA</h1>
+    <p id="vehName">VIP 8 &middot; <b>Panther</b> &middot; SVGA on 3D plane</p>
+  </div>
+
+  <div class="hud status" id="status">Loading SVGA&hellip;</div>
+
+  <div class="hud hint">Drag to orbit &middot; Tap the vehicle for a burst</div>
+
+  <div id="fallback">WebGL is not available in this browser.</div>
+
+  <script src="three.min.js"></script>
+  <script src="jszip.min.js"></script>
+  <script src="jszip-utils.min.js"></script>
+  <script src="svga.min.js"></script>
+  <script src="dvx5d.js"></script>
+  <script>
+    (function () {
+      var statusEl = document.getElementById('status');
+
+      // SVGA canvas — in the DOM at full size (so the player draws correctly)
+      // but parked off-screen; it becomes the texture on the 3D plane.
+      var svgaCanvas = document.createElement('canvas');
+      svgaCanvas.width = 360;
+      svgaCanvas.height = 640;
+      svgaCanvas.style.cssText = 'position:fixed;left:-10000px;top:0;width:360px;height:640px;pointer-events:none;';
+      document.body.appendChild(svgaCanvas);
+
+      // Load the SVGA FIRST (before the heavy WebGL engine starts),
+      // then boot the engine with the SVGA canvas as its texture.
+      var player = new SVGA.Player(svgaCanvas);
+      player.loops = 0; // loop forever
+      var parser = new SVGA.Parser();
+      parser.load('../vip/svga/vehicles/vip8-panther.svga', function (videoItem) {
+        player.setVideoItem(videoItem);
+        player.startAnimation();
+        bootEngine(videoItem);
+      }, function (err) {
+        statusEl.textContent = 'SVGA load failed: ' + err;
+      });
+
+      function bootEngine(videoItem) {
+        var eng;
+        try {
+          eng = DVX5D.create(document.getElementById('stage'), { dust: 150 });
+        } catch (e) {
+          document.getElementById('fallback').style.display = 'flex';
+          statusEl.textContent = 'WebGL unavailable';
+          return;
+        }
+
+        // Light beam behind the vehicle.
+        var beamGeo = new THREE.CylinderGeometry(0.6, 1.8, 10, 24, 1, true);
+        var beamMat = new THREE.MeshBasicMaterial({
+          color: 0xffd700, transparent: true, opacity: 0.09,
+          side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
+        });
+        var beam = new THREE.Mesh(beamGeo, beamMat);
+        beam.position.set(0, 0.6, -2.4);
+        eng.scene.add(beam);
+
+        // The SVGA canvas becomes the texture on the 3D plane —
+        // so the SVGA plays INSIDE the 5D engine.
+        var tex = new THREE.CanvasTexture(svgaCanvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+
+        // Cover-fit plane (full screen, 720x1280 stage = SVGA aspect).
+        function coverSize(videoAspect) {
+          var stage = document.getElementById('stage');
+          var stageAspect = stage.clientWidth / stage.clientHeight;
+          var r = 7.6;
+          var visH = 2 * r * Math.tan(THREE.MathUtils.degToRad(eng.camera.fov) / 2);
+          var visW = visH * stageAspect;
+          if (videoAspect < stageAspect) return { w: visW, h: visW / videoAspect };
+          return { w: visH * videoAspect, h: visH };
+        }
+        var sz = coverSize(360 / 640);
+        sz.w *= 1.12; sz.h *= 1.12; // oversize so it still covers while orbiting
+        var plane = new THREE.Mesh(
+          new THREE.PlaneGeometry(sz.w, sz.h),
+          new THREE.MeshBasicMaterial({ map: tex })
+        );
+        plane.rotation.y = -0.05;
+        plane.position.set(0, 0.2, 0);
+        plane.userData.baseY = 0.2;
+        eng.scene.add(plane);
+        eng.setTapTarget(plane);
+
+        // Float the plane + refresh the SVGA frame as a texture.
+        var t0 = performance.now();
+        (function floatLoop(now) {
+          var t = (now - t0) / 1000;
+          plane.position.y = plane.userData.baseY + Math.sin(t * 1.2) * 0.12;
+          tex.needsUpdate = true;
+          requestAnimationFrame(floatLoop);
+        })(t0);
+
+        // Cinematic intro: camera zooms from far to the vehicle.
+        eng.orbit.r = 15;
+        eng.applyCamera();
+        var introT0 = performance.now();
+        (function intro(now) {
+          var k = Math.min(1, (now - introT0) / 2000);
+          var e = 1 - Math.pow(1 - k, 3);
+          eng.orbit.r = 15 + (7.6 - 15) * e;
+          if (k < 1) requestAnimationFrame(intro);
+        })(introT0);
+
+        eng.start();
+        function tick() {
+          var cf = (typeof player._currentFrame === 'number') ? player._currentFrame : 0;
+          statusEl.innerHTML = 'WebGL: OK &middot; FPS: ' + eng.fps() +
+            '<br>SVGA: VIP 8 Panther &middot; ' + videoItem.frames + ' frames &middot; 35.5 MB &middot; frame ' + cf;
+          setTimeout(tick, 500);
+        }
+        tick();
+      }
+    })();
+  </script>
+</body>
+</html>

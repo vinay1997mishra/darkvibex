@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DarkVibeX Room — 5D Vehicle Entry (Half Screen)</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; background: #1a1230; }
+  body { font-family: Arial, sans-serif; color: #fff; }
+  /* Bottom half: 5D vehicle entry video */
+  #stage {
+    position: fixed; bottom: 0; left: 0; right: 0; height: 50%;
+    background: radial-gradient(circle at 50% 0%, #6b21a8 0%, #4c1d95 35%, #2a2140 70%, #1a1230 100%);
+  }
+  #stage canvas { display: block; }
+  .entry-banner {
+    position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+    z-index: 5; white-space: nowrap;
+    background: rgba(0,0,0,.6); border: 1px solid rgba(255,215,0,.7);
+    color: #ffd700; font-size: 13px; font-weight: 800;
+    padding: 8px 14px; border-radius: 999px;
+  }
+  .stage-nav {
+    position: absolute; bottom: 10px; left: 0; right: 0; z-index: 5;
+    display: flex; justify-content: center; gap: 14px;
+  }
+  .navBtn {
+    width: 40px; height: 40px; border-radius: 50%; font-size: 18px; font-weight: 900;
+    color: #ffd700; background: rgba(0,0,0,.55); border: 2px solid rgba(255,215,0,.7);
+    cursor: pointer;
+  }
+  .stage-label {
+    position: absolute; bottom: 16px; left: 16px; z-index: 5;
+    font-size: 11px; font-weight: 800; color: #ffe27a;
+    background: rgba(0,0,0,.45); border: 1px solid rgba(255,215,0,.4);
+    border-radius: 8px; padding: 6px 9px; line-height: 1.6;
+  }
+  /* Top half: room UI */
+  #room {
+    position: fixed; top: 0; left: 0; right: 0; height: 50%;
+    background: linear-gradient(180deg, #2a2140 0%, #1a1230 100%);
+    border-bottom: 2px solid rgba(255,215,0,.55);
+    display: flex; flex-direction: column;
+  }
+  .room-head {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,.12);
+  }
+  .room-head .dp {
+    width: 38px; height: 38px; border-radius: 50%;
+    background: linear-gradient(135deg, #ffd700, #b8860b);
+    display: flex; align-items: center; justify-content: center; font-size: 20px;
+  }
+  .room-head .rt { font-size: 15px; font-weight: 900; }
+  .room-head .rs { font-size: 11px; color: #ff8a8a; font-weight: 700; margin-top: 2px; }
+  .room-head .sp { flex: 1; }
+  .room-head .pill {
+    font-size: 11px; font-weight: 800; color: #ffd700;
+    border: 1px solid rgba(255,215,0,.6); border-radius: 999px; padding: 5px 10px;
+  }
+  .chat { flex: 1; overflow: hidden; padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
+  .msg { display: flex; gap: 9px; align-items: flex-start; }
+  .msg .dp {
+    width: 32px; height: 32px; border-radius: 50%; flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: center; font-size: 16px;
+    background: linear-gradient(135deg, #7b5cff, #4c1d95);
+    border: 1.5px solid rgba(255,215,0,.6);
+  }
+  .msg .nm { font-size: 11px; font-weight: 800; color: #ffd700; }
+  .msg .tx {
+    font-size: 13px; color: #fff; margin-top: 3px; line-height: 1.4;
+    background: rgba(255,255,255,.10); border: 1px solid rgba(255,215,0,.25);
+    padding: 7px 11px; border-radius: 4px 14px 14px 14px; display: inline-block;
+  }
+  .room-bar {
+    display: flex; gap: 8px; align-items: center; padding: 10px 12px 14px;
+    border-top: 1px solid rgba(255,255,255,.12);
+  }
+  .room-bar .ib {
+    width: 42px; height: 42px; border-radius: 50%; flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: center; font-size: 19px;
+    background: rgba(255,215,0,.16); border: 1.5px solid rgba(255,215,0,.6); cursor: pointer;
+  }
+  .room-bar .in {
+    flex: 1; height: 42px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25);
+    background: rgba(255,255,255,.08); color: #fff; padding: 0 14px; font-size: 13px; outline: none;
+  }
+  .room-bar .in::placeholder { color: rgba(255,255,255,.5); }
+  .room-bar .send {
+    width: 42px; height: 42px; border-radius: 50%; flex: 0 0 auto; border: none;
+    background: linear-gradient(180deg, #fff3c4, #ffd700 55%, #d4a017);
+    font-size: 17px; font-weight: 900; color: #2a2140; cursor: pointer;
+  }
+  #fallback {
+    display: none; position: fixed; inset: 0; z-index: 10;
+    align-items: center; justify-content: center; text-align: center;
+    background: #1a1230; color: #ffd700; font-size: 15px; line-height: 1.6; padding: 24px;
+  }
+</style>
+</head>
+<body>
+  <!-- Bottom half: vehicle entry video -->
+  <div id="stage">
+    <div class="entry-banner" id="entryBanner">&#128062; VIP 8 Panther entered the room</div>
+    <div class="stage-label" id="stageLabel">WebGL: starting&hellip;</div>
+    <div class="stage-nav">
+      <button class="navBtn" id="prevBtn">&#8249;</button>
+      <button class="navBtn" id="nextBtn">&#8250;</button>
+    </div>
+  </div>
+
+  <!-- Top half: room -->
+  <div id="room">
+    <div class="room-head">
+      <div class="dp">&#128081;</div>
+      <div>
+        <div class="rt">DarkVibeX Room</div>
+        <div class="rs">&#128308; LIVE &middot; 128 online</div>
+      </div>
+      <div class="sp"></div>
+      <div class="pill">VIP 8</div>
+    </div>
+    <div class="chat">
+      <div class="msg">
+        <div class="dp">&#128105;</div>
+        <div><div class="nm">Riya</div><div class="tx">Hello everyone! &#128075;</div></div>
+      </div>
+      <div class="msg">
+        <div class="dp">&#128102;</div>
+        <div><div class="nm">Arjun</div><div class="tx">Wow, Panther entry! &#128062;&#128293;</div></div>
+      </div>
+      <div class="msg">
+        <div class="dp">&#128104;</div>
+        <div><div class="nm">Karan</div><div class="tx">Ye vehicle to bahut premium lag raha hai</div></div>
+      </div>
+      <div class="msg">
+        <div class="dp">&#128103;</div>
+        <div><div class="nm">Sana</div><div class="tx">Welcome VIP 8! &#128081;</div></div>
+      </div>
+    </div>
+    <div class="room-bar">
+      <div class="ib">&#127908;</div>
+      <div class="ib">&#127873;</div>
+      <input class="in" placeholder="Type a message..." readonly>
+      <button class="send">&#10148;</button>
+    </div>
+  </div>
+
+  <div id="fallback">WebGL is not available in this browser.<br>5D vehicle needs WebGL to run.</div>
+
+  <script src="three.min.js"></script>
+  <script src="dvx5d.js"></script>
+  <script>
+    (function () {
+      var ANIMALS = [
+        { l: 1, name: "Cat", emoji: "🐱", frame: "cat" },
+        { l: 2, name: "Swan", emoji: "🦢", frame: "swan" },
+        { l: 3, name: "Dolphin", emoji: "🐬", frame: "dolphin" },
+        { l: 4, name: "Fox", emoji: "🦊", frame: "fox" },
+        { l: 5, name: "Deer", emoji: "🦌", frame: "deer" },
+        { l: 6, name: "Wolf", emoji: "🐺", frame: "wolf" },
+        { l: 7, name: "Eagle", emoji: "🦅", frame: "eagle" },
+        { l: 8, name: "Panther", emoji: "🐆", frame: "panther" },
+        { l: 9, name: "Cobra", emoji: "🐍", frame: "cobra" },
+        { l: 10, name: "Lion", emoji: "🦁", frame: "lion" },
+        { l: 11, name: "Tiger", emoji: "🐯", frame: "tiger" },
+        { l: 12, name: "Mammoth", emoji: "🦣", frame: "mammoth" },
+        { l: 13, name: "Gorilla", emoji: "🦍", frame: "gorilla" },
+        { l: 14, name: "Bear", emoji: "🐻", frame: "bear" },
+        { l: 15, name: "Kraken", emoji: "🐙", frame: "kraken" },
+        { l: 16, name: "Leviathan", emoji: "🐉", frame: "leviathan" },
+        { l: 17, name: "Phoenix", emoji: "🐦‍🔥", frame: "phoenix" },
+        { l: 18, name: "Dragon", emoji: "🐉", frame: "dragon" }
+      ];
+      var labelEl = document.getElementById('stageLabel');
+      var eng;
+      try {
+        eng = DVX5D.create(document.getElementById('stage'));
+      } catch (e) {
+        document.getElementById('fallback').style.display = 'flex';
+        labelEl.textContent = 'WebGL unavailable';
+        return;
+      }
+
+      var beamGeo = new THREE.CylinderGeometry(0.6, 1.8, 10, 24, 1, true);
+      var beamMat = new THREE.MeshBasicMaterial({
+        color: 0xffd700, transparent: true, opacity: 0.09,
+        side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
+      });
+      var beam = new THREE.Mesh(beamGeo, beamMat);
+      beam.position.set(0, 0.6, -2.4);
+      eng.scene.add(beam);
+
+      var selected = 8;
+      var plane = null, video = null, videoTex = null, imgTex = null;
+
+      // Cover-fit: size the plane so the video covers the FULL half screen
+      // (like other apps), cropping the overflow — same as CSS object-fit: cover.
+      function coverSize(videoAspect) {
+        var stage = document.getElementById('stage');
+        var stageAspect = stage.clientWidth / stage.clientHeight;
+        var r = 7.6; // final camera distance after the intro zoom
+        var visH = 2 * r * Math.tan(THREE.MathUtils.degToRad(eng.camera.fov) / 2);
+        var visW = visH * stageAspect;
+        if (videoAspect < stageAspect) {
+          return { w: visW, h: visW / videoAspect }; // portrait: fill width, crop top/bottom
+        }
+        return { w: visH * videoAspect, h: visH }; // landscape: fill height, crop sides
+      }
+
+      function disposePlane() {
+        if (plane) {
+          eng.scene.remove(plane);
+          plane.geometry.dispose();
+          plane.material.dispose();
+          plane = null;
+        }
+        if (video) { video.pause(); video.removeAttribute('src'); video.load(); video.remove(); video = null; }
+        if (videoTex) { videoTex.dispose(); videoTex = null; }
+        if (imgTex) { imgTex.dispose(); imgTex = null; }
+      }
+
+      function showVehicle(level) {
+        var a = ANIMALS[level - 1];
+        disposePlane();
+        var landscape = level <= 3;
+        var videoAspect = level === 4 ? 1.0 : (landscape ? 1260 / 720 : 720 / 1280);
+        var sz = coverSize(videoAspect);
+        var geo = new THREE.PlaneGeometry(sz.w, sz.h);
+        var mat;
+        if (level === 4) {
+          imgTex = new THREE.TextureLoader().load('../vip/frames/vip4-fox-transparent.png');
+          imgTex.colorSpace = THREE.SRGBColorSpace;
+          mat = new THREE.MeshBasicMaterial({ map: imgTex, transparent: true });
+        } else {
+          video = document.createElement('video');
+          video.muted = true; video.loop = true; video.playsInline = true;
+          video.preload = 'auto';
+          video.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;';
+          document.body.appendChild(video);
+          video.src = '../vip/vehicles/vip' + level + '-' + a.frame + '.mp4';
+          video.play().catch(function () {});
+          videoTex = new THREE.VideoTexture(video);
+          videoTex.colorSpace = THREE.SRGBColorSpace;
+          mat = new THREE.MeshBasicMaterial({ map: videoTex });
+        }
+        plane = new THREE.Mesh(geo, mat);
+        plane.rotation.y = -0.05;
+        plane.rotation.x = 0.02;
+        plane.position.set(0, 0.2, 0);
+        plane.userData.baseY = 0.2;
+        eng.scene.add(plane);
+        eng.setTapTarget(plane);
+        document.getElementById('entryBanner').innerHTML =
+          a.emoji + ' VIP ' + level + ' ' + a.name + ' entered the room' +
+          (level === 4 ? ' (frame still)' : '');
+      }
+
+      document.getElementById('prevBtn').addEventListener('click', function () {
+        selected = selected <= 1 ? 18 : selected - 1; showVehicle(selected);
+      });
+      document.getElementById('nextBtn').addEventListener('click', function () {
+        selected = selected >= 18 ? 1 : selected + 1; showVehicle(selected);
+      });
+
+      showVehicle(selected);
+
+      var t0 = performance.now();
+      (function floatLoop(now) {
+        var t = (now - t0) / 1000;
+        if (plane) plane.position.y = plane.userData.baseY + Math.sin(t * 1.2) * 0.12;
+        requestAnimationFrame(floatLoop);
+      })(t0);
+
+      eng.orbit.r = 15;
+      eng.applyCamera();
+      var introT0 = performance.now();
+      (function intro(now) {
+        var k = Math.min(1, (now - introT0) / 2000);
+        var e = 1 - Math.pow(1 - k, 3);
+        eng.orbit.r = 15 + (7.6 - 15) * e;
+        if (k < 1) requestAnimationFrame(intro);
+      })(introT0);
+
+      eng.start();
+      function tick() {
+        labelEl.innerHTML = 'WebGL: OK &middot; FPS: ' + eng.fps() +
+          '<br>Vehicle: VIP ' + selected + ' ' + ANIMALS[selected - 1].name;
+        setTimeout(tick, 500);
+      }
+      tick();
+    })();
+  </script>
+</body>
+</html>
