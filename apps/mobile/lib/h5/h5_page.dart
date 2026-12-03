@@ -99,7 +99,7 @@ class _H5WebViewState extends State<H5WebView> {
       ..setNavigationDelegate(
         NavigationDelegate(
           onWebResourceError: (WebResourceError error) {
-            if (error.isForMainFrame && !_failed) {
+            if (error.isForMainFrame == true && !_failed) {
               _failed = true;
               widget.onLoadError?.call();
             }
