@@ -10607,6 +10607,7 @@ class _RoomScreenState extends State<RoomScreen>
                       child: H5WebView(
                         key: ValueKey(_overlayGamePage),
                         page: _overlayGamePage!,
+                        state: widget.state,
                       ),
                     ),
                   ],
