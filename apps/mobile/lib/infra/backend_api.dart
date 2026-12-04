@@ -2442,6 +2442,28 @@ class BackendApi {
         .toList();
   }
 
+  /// Global search: rooms by name/ID + users by name/public ID, from the
+  /// server (not just the rooms already loaded on this device).
+  Future<Map<String, List<Map<String, dynamic>>>> search({
+    required String query,
+  }) async {
+    final value = await _json(
+      'GET',
+      '/api/search?q=${Uri.encodeQueryComponent(query)}',
+    );
+    List<Map<String, dynamic>> rows(dynamic raw) {
+      if (raw is! List) return const <Map<String, dynamic>>[];
+      return raw
+          .whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row))
+          .toList();
+    }
+    return <String, List<Map<String, dynamic>>>{
+      'rooms': rows(value?['rooms']),
+      'users': rows(value?['users']),
+    };
+  }
+
   Future<Map<String, dynamic>?> claimMineTask({
     required String userId,
     required String taskId,

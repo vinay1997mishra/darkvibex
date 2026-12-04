@@ -8538,6 +8538,53 @@ async function handleApi(request, env, url) {
     });
   }
 
+  // GET /api/search?q=... — global search: rooms by name/ID + users by
+  // name/public ID. Same room shape as /api/rooms so the app reuses it.
+  if (url.pathname === "/api/search" && request.method === "GET") {
+    const authError = await requireSession(request, env);
+    if (authError) return authError;
+    const q = String(url.searchParams.get("q") ?? "").trim();
+    if (q.length < 2) return json({ ok: true, rooms: [], users: [] });
+    const like = `%${q}%`;
+    const presenceCutoff = await refreshRoomPresence(db, now(), env);
+    const roomsResult = await db.prepare(
+      `SELECT r.id, r.name, r.owner_user_id, r.seat_count, r.locked, r.vip_only, r.country_code,
+              CASE WHEN COALESCE(io.invisible_id,0)=1 THEN 'Hidden' ELSE u.public_id END AS display_id,
+              COALESCE(io.invisible_id,0) AS owner_invisible_id,
+              ri.image_key AS avatar_key,
+              COALESCE(rs.party_mode, 'Friends-making Party') AS party_mode,
+              COALESCE(rs.room_mode, 'voice') AS room_mode,
+              CASE WHEN ov.level >= 18 AND ov.active_until > ?
+                         AND json_extract(ov.preferences_json, '$.anonymous_everywhere') = 1
+                   THEN 'Anonymous' ELSE COALESCE(u.display_name, '') END AS owner_name,
+              (SELECT COUNT(*) FROM room_members m
+                WHERE m.room_id = r.id AND m.updated_at >= ?) AS online
+         FROM rooms r
+         LEFT JOIN users u ON u.id = r.owner_user_id
+         LEFT JOIN owner_user_overrides io ON io.user_id = u.id
+         LEFT JOIN owner_room_controls rc ON rc.room_id = r.id
+         LEFT JOIN user_vip ov ON ov.user_id = r.owner_user_id
+         LEFT JOIN room_images ri ON ri.room_id = r.id
+         LEFT JOIN room_settings rs ON rs.room_id = r.id
+        WHERE COALESCE(rc.banned,0)=0
+          AND (r.name LIKE ? OR r.id = ?)
+        ORDER BY online DESC
+        LIMIT 20`
+    ).bind(now(), presenceCutoff, like, q).all();
+    const usersResult = await db.prepare(
+      `SELECT id, public_id, display_name, avatar_key, vip_level, country_code, country_name, flag_emoji
+         FROM users
+        WHERE display_name LIKE ? OR public_id = ?
+        ORDER BY vip_level DESC, display_name ASC
+        LIMIT 20`
+    ).bind(like, q).all();
+    return json({
+      ok: true,
+      rooms: roomsResult.results ?? [],
+      users: usersResult.results ?? [],
+    });
+  }
+
   if (parts[0] === "api" && parts[1] === "rooms" && parts.length === 4 && parts[3] === "avatar" && request.method === "POST") {
     const roomId = parts[2];
     const body = await bodyJson(request);
