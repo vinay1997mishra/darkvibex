@@ -3,17 +3,18 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('global galaxy background is registered and applied at app root', () {
-    final pubspec = File('pubspec.yaml').readAsStringSync();
+  test('global purple-gold background is applied at app root', () {
     final theme = File('lib/ui/tinni_style.dart').readAsStringSync();
     final app = File('lib/app/vybed_app.dart').readAsStringSync();
 
-    expect(
-      pubspec,
-      contains('assets/images/darkvibex_global_bg.webp'),
-    );
     expect(theme, contains('class VybeDGlobalBackground'));
-    expect(theme, contains("AssetImage(assetPath)"));
+    // Purple-gold gradient (Mr. Wrong, 2026-12-05): the old dark image
+    // background is gone; the global background is a purple-gold gradient.
+    expect(theme, contains('LinearGradient'));
+    expect(theme, contains('0xFF1E0B33'));
+    expect(theme, contains('0xFF37275C'));
+    expect(theme, contains('0xFF8B5D82'));
+    expect(theme, isNot(contains('AssetImage(assetPath)')));
     expect(theme, contains('scaffoldBackgroundColor: Colors.transparent'));
     expect(app, contains('VybeDGlobalBackground('));
   });
