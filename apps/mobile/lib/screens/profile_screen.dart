@@ -6,6 +6,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../app/app_state.dart';
 import '../h5/h5_page.dart';
 import '../i18n/vybed_localization.dart';
+import '../infra/privacy_screen_protection.dart';
 import 'app_settings_screen.dart';
 import 'invite_share_screen.dart';
 import 'recharge_screen.dart';
@@ -57,6 +58,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
     _loadSocialStats();
+    _applyPrivacyProtection();
+  }
+
+  void _applyPrivacyProtection() {
+    // VIP15 privacy: block screenshots / screen recording while the
+    // user's own profile is open, only when the user enabled it.
+    if (state.vipLevel >= 15 && state.vipPreference('privacy_protection')) {
+      PrivacyScreenProtection.setProtected(this, true);
+    }
+  }
+
+  @override
+  void dispose() {
+    PrivacyScreenProtection.setProtected(this, false);
+    super.dispose();
   }
 
   Future<void> _loadSocialStats() async {
