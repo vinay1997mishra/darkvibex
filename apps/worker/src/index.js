@@ -6639,6 +6639,23 @@ async function handleApi(request, env, url) {
     return json({ok:true,item_id:itemId,kind:item.kind});
   }
 
+  if (url.pathname === "/api/cosmetics/unequip" && request.method === "POST") {
+    const body=await bodyJson(request);
+    const userId=String(body.user_id ?? "").trim();
+    const itemId=String(body.item_id ?? "").trim();
+    const authError=await requireSession(request,env,userId);
+    if (authError) return authError;
+    await ensureUserAllowed(db,userId);
+    await ensureCosmeticsSchema(db);
+    const item=(await effectiveCosmeticCatalog(db)).find((product)=>product.id===itemId);
+    if (!item) return json({ok:false,error:"cosmetic_not_found"}, {status:404});
+    const table=cosmeticUsesLegacyTable(item.kind) ? "user_cosmetics" : "user_props";
+    await db.prepare(
+      `UPDATE ${table} SET active=0 WHERE user_id=? AND item_id=?`
+    ).bind(userId,itemId).run();
+    return json({ok:true,item_id:itemId,kind:item.kind});
+  }
+
   if (url.pathname === "/api/roles/validate" && request.method === "POST") {
     const body = await bodyJson(request);
     return json({ ok: true, role: normalizeRole(body.role) });

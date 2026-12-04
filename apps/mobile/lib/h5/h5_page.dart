@@ -173,6 +173,23 @@ class _H5WebViewState extends State<H5WebView> {
               await state.backend.cosmetics(userId: state.userId);
           final List<dynamic> owned = (res?['owned'] as List<dynamic>?) ?? <dynamic>[];
           _storeResult(<String, dynamic>{'req': req, 'ok': true, 'owned': owned});
+        case 'unequip':
+          if (itemId.isEmpty) {
+            _storeResult(<String, dynamic>{'req': req, 'ok': false, 'error': 'no_item'});
+            return;
+          }
+          final Map<String, dynamic>? removed = await state.backend.unequipCosmetic(
+            userId: state.userId,
+            itemId: itemId,
+          );
+          await state.refreshCosmetics(notify: false);
+          _storeResult(<String, dynamic>{
+            'req': req,
+            'ok': removed?['ok'] == true,
+            'error': removed?['ok'] == true ? null : (removed?['error'] ?? 'failed').toString(),
+            'coins': state.coins,
+            'name': itemName,
+          });
         case 'purchase':
           if (itemId.isEmpty) {
             _storeResult(<String, dynamic>{'req': req, 'ok': false, 'error': 'no_item'});
