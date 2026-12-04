@@ -8323,7 +8323,14 @@ class _RoomScreenState extends State<RoomScreen>
       final error = result?['error']?.toString().replaceAll('_', ' ') ??
           'Room theme could not be created';
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error)),
+        SnackBar(
+          content: Text(
+            cleanErrorMessage(
+              error,
+              fallback: 'Room theme could not be created',
+            ),
+          ),
+        ),
       );
       return;
     }
@@ -9641,8 +9648,10 @@ class _RoomScreenState extends State<RoomScreen>
     );
     if (!mounted) return;
     if (result?['ok'] != true) {
-      final reason = result?['error']?.toString().replaceAll('_', ' ') ??
-          'Could not start the Lucky Number game.';
+      final reason = cleanErrorMessage(
+        result?['error']?.toString().replaceAll('_', ' '),
+        fallback: 'Could not start the Lucky Number game.',
+      );
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(reason)),
       );
@@ -13823,10 +13832,10 @@ class _BgmPlaylistPageState extends State<_BgmPlaylistPage> {
                       );
                       widget.onRefresh();
                     } else {
-                      final reason = result?['error']
-                              ?.toString()
-                              .replaceAll('_', ' ') ??
-                          'Could not broadcast.';
+                      final reason = cleanErrorMessage(
+                        result?['error']?.toString().replaceAll('_', ' '),
+                        fallback: 'Could not broadcast.',
+                      );
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(content: Text(reason)),
                       );
@@ -14828,8 +14837,10 @@ class _LuckyGamePanelState extends State<_LuckyGamePanel> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (result?['ok'] != true) {
-      final reason = result?['error']?.toString().replaceAll('_', ' ') ??
-          'Could not join.';
+      final reason = cleanErrorMessage(
+        result?['error']?.toString().replaceAll('_', ' '),
+        fallback: 'Could not join.',
+      );
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(reason)));
       return;
     }
@@ -14846,8 +14857,10 @@ class _LuckyGamePanelState extends State<_LuckyGamePanel> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (result?['ok'] != true) {
-      final reason = result?['error']?.toString().replaceAll('_', ' ') ??
-          'Could not start the game.';
+      final reason = cleanErrorMessage(
+        result?['error']?.toString().replaceAll('_', ' '),
+        fallback: 'Could not start the game.',
+      );
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(reason)));
       return;
     }
@@ -14880,8 +14893,10 @@ class _LuckyGamePanelState extends State<_LuckyGamePanel> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (result?['ok'] != true) {
-      final reason = result?['error']?.toString().replaceAll('_', ' ') ??
-          'Could not draw.';
+      final reason = cleanErrorMessage(
+        result?['error']?.toString().replaceAll('_', ' '),
+        fallback: 'Could not draw.',
+      );
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(reason)));
       return;
     }

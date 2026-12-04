@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import '../app/app_state.dart';
 import '../infra/backend_api.dart';
 import '../infra/local_message_cache.dart';
+import '../ui/tinni_style.dart';
 import '../widgets/cosmetic_store_previews.dart';
 import '../widgets/gift_media_preview.dart';
 import '../widgets/vip_chat_bubble.dart';
@@ -124,7 +125,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              result?['error']?.toString() ?? 'Could not respond to the invite',
+              cleanErrorMessage(
+                result?['error']?.toString(),
+                fallback: 'Could not respond to the invite',
+              ),
             ),
           ),
         );

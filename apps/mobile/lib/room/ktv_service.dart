@@ -6,6 +6,8 @@ import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../ui/tinni_style.dart';
+
 class Song {
   const Song({
     required this.id,
@@ -89,7 +91,10 @@ class KtvService {
     // just_audio's play Future completes at the end of the song. Starting
     // playback must return immediately so pause/next/stop stay responsive.
     unawaited(_audio.play().catchError((Object error) {
-      playbackError = error.toString();
+      playbackError = cleanErrorMessage(
+        error.toString(),
+        fallback: 'Music could not be played.',
+      );
       _paused = true;
     }));
   }
@@ -106,7 +111,10 @@ class KtvService {
     if (_paused && _player != null) {
       _paused = false;
       unawaited(_audio.play().catchError((Object error) {
-        playbackError = error.toString();
+        playbackError = cleanErrorMessage(
+          error.toString(),
+          fallback: 'Music could not be played.',
+        );
         _paused = true;
       }));
       return;

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
 import '../app/app_state.dart';
+import '../ui/tinni_style.dart';
 import '../vip/vip_visual_assets.dart';
 
 Future<void> showGreedyGirl(BuildContext context, AppState state) async {
@@ -259,7 +260,7 @@ class _GreedyGirlScreenState extends State<GreedyGirlScreen> {
               'games_disabled' => 'Games are disabled by the owner.',
               'unauthorized' || 'forbidden' =>
                 'Login session expired. Sign in again.',
-              _ => raw.replaceAll('_', ' '),
+              _ => 'Greedy Girl is unavailable. Tap Retry.',
             };
       if (!silent || game.isEmpty) {
         setState(() {
@@ -448,7 +449,7 @@ class _GreedyGirlScreenState extends State<GreedyGirlScreen> {
           _ => raw.replaceAll('_', ' '),
         };
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error)),
+          SnackBar(content: Text(cleanErrorMessage(error))),
         );
       }
     } finally {

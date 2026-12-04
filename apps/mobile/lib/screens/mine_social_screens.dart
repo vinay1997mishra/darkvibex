@@ -105,8 +105,10 @@ class _TrendsScreenState extends State<TrendsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              result?['error']?.toString().replaceAll('_', ' ') ??
-                  'Trend could not be posted.',
+              cleanErrorMessage(
+                result?['error']?.toString().replaceAll('_', ' '),
+                fallback: 'Trend could not be posted.',
+              ),
             ),
           ),
         );

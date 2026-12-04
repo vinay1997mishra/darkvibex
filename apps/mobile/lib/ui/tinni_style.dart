@@ -201,7 +201,47 @@ ThemeData buildTinniStyleTheme() {
       ),
     ),
     dividerColor: TinniPalette.bronze,
+    // All toasts are semi-transparent (Mr. Wrong, 2026-12-05): every
+    // SnackBar in the app uses this theme, so no toast is ever opaque.
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: Colors.black.withValues(alpha: 0.75),
+      contentTextStyle: const TextStyle(color: Colors.white),
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+    ),
   );
+}
+
+/// Shows only the reason, never the backend name or URL.
+/// (Mr. Wrong, 2026-12-05): the backend name must not show anywhere in
+/// the app — only the reason. Strips any URL, host or backend/service
+/// name from an error string before it is shown to the user.
+String cleanErrorMessage(
+  String? raw, {
+  String fallback = 'Something went wrong. Try again.',
+}) {
+  final text = (raw ?? '').trim();
+  if (text.isEmpty) return fallback;
+  var clean = text.replaceAll(RegExp(r'https?://\S+'), '');
+  clean = clean.replaceAll(
+    RegExp(r'\b[\w-]+(\.workers\.dev|\.r2\.dev|\.com|\.dev|\.app)\b'),
+    '',
+  );
+  for (final name in <String>[
+    'darkvibex-api',
+    'darkvibex-files',
+    'darkvibex-db',
+    'svc-core',
+    'svc-data',
+    'svc-assets',
+  ]) {
+    clean = clean.replaceAll(name, '');
+  }
+  clean = clean.replaceAll(RegExp(r'\s+'), ' ').trim();
+  if (clean.isEmpty) return fallback;
+  return clean;
 }
 
 class TinniGlowIcon extends StatelessWidget {

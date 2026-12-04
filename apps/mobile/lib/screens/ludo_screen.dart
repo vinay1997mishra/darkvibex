@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/app_state.dart';
 import '../games/ludo_game.dart';
+import '../ui/tinni_style.dart';
 
 class LudoScreen extends StatefulWidget {
   const LudoScreen({
@@ -123,9 +124,10 @@ class _LudoScreenState extends State<LudoScreen> with WidgetsBindingObserver {
     if (!silent) {
       setState(() {
         ready = false;
-        errorText =
-            value?['error']?.toString().replaceAll('_', ' ') ??
-                'Could not load Ludo.';
+        errorText = cleanErrorMessage(
+          value?['error']?.toString().replaceAll('_', ' '),
+          fallback: 'Could not load Ludo.',
+        );
       });
     }
   }
@@ -150,7 +152,11 @@ class _LudoScreenState extends State<LudoScreen> with WidgetsBindingObserver {
           'Ludo action failed.';
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error)),
+          SnackBar(
+            content: Text(
+              cleanErrorMessage(error, fallback: 'Ludo action failed.'),
+            ),
+          ),
         );
       }
     } finally {
