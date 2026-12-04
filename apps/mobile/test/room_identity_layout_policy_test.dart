@@ -57,9 +57,10 @@ void main() {
     expect(chatStart, greaterThan(seatStart));
 
     final seatBlock = source.substring(seatStart, chatStart);
-    expect(seatBlock, contains('flex: 11'));
+    // Fixed 3-tier seat sizes; grid height comes from content, not flex.
+    expect(seatBlock, contains('seatSizeTierForCount'));
+    expect(seatBlock, contains('gridHeight'));
     expect(seatBlock, contains('MainAxisAlignment.spaceBetween'));
-    expect(seatBlock, contains('heightSeatDiameter'));
     expect(seatBlock, isNot(contains('SingleChildScrollView')));
     expect(source, contains('flex: 9'));
   });
