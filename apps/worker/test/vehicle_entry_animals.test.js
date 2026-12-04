@@ -13,9 +13,11 @@ import {
   videoUrlForVipLevel,
   vehicleVisualForVipLevel,
   allVideoUrls,
+  setAssetBaseUrl,
 } from "../src/vehicle_entry_animals.js";
 
 const R2_BASE = "https://pub-0577c2bbe5f6499eb0dd9e44ec5cae8a.r2.dev";
+setAssetBaseUrl(R2_BASE);
 
 test("animal vehicle catalog covers VIP5-18 with one animal per level", () => {
   assert.equal(VEHICLE_ENTRY_CATALOG.length, 14);

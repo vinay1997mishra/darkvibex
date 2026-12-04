@@ -22,10 +22,10 @@ void main() {
     final tools = source.substring(toolsStart, toolsEnd);
     expect(tools, contains("'Chat clear',"));
     expect(tools, contains('Icons.delete_sweep_rounded'));
-    expect(tools, contains('_clearRoomChat,'));
+    expect(tools, contains('onTap: _clearRoomChat'));
     expect(
       tools,
-      contains("if (tool.\$1 == 'Chat clear') return isRoomAdmin;"),
+      contains("if (isRoomAdmin)\n        _BasicTool(\n            label: 'Chat clear',"),
     );
   });
 

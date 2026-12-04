@@ -14,8 +14,10 @@ import {
   giftRibbonForVipLevel,
 } from "../src/gift_ribbon_catalog.js";
 import { entryEffectUrlForVipLevel } from "../src/vip_entry_effect_catalog.js";
+import { setAssetBaseUrl } from "../src/vehicle_entry_animals.js";
 
 const R2_BASE = "https://pub-0577c2bbe5f6499eb0dd9e44ec5cae8a.r2.dev";
+setAssetBaseUrl(R2_BASE);
 
 test("gift ribbon tiers cover VIP1-18: 4 tiers, boundaries at 1/5/11/16", () => {
   assert.deepEqual(GIFT_RIBBON_TIER_ORDER, [
