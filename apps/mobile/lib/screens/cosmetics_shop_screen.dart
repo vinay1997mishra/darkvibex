@@ -549,6 +549,7 @@ class _CosmeticsShopScreenState extends State<CosmeticsShopScreen> {
             enabled: true,
             level: tier,
             styleId: id,
+            animationMs: (item['animation_ms'] as num?)?.toInt(),
             child: Container(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,

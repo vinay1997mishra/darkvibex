@@ -106,6 +106,7 @@ class VipAnimatedFrame extends StatefulWidget {
     this.assetUrl,
     this.assetHeaders,
     this.videoUrl,
+    this.animationMs,
   }) : _autoSize = false;
 
   /// Auto-sizing frame: reads the seat/avatar size it is placed on AT
@@ -122,11 +123,16 @@ class VipAnimatedFrame extends StatefulWidget {
     this.assetUrl,
     this.assetHeaders,
     this.videoUrl,
+    this.animationMs,
   })  : size = null,
         _autoSize = true;
 
   /// Fixed path only; null for [VipAnimatedFrame.auto].
   final double? size;
+
+  /// Animation cycle length in milliseconds from the server catalog
+  /// (frame `animation_ms`). Null = use the built-in duration per style.
+  final int? animationMs;
 
   /// True for [VipAnimatedFrame.auto].
   final bool _autoSize;
@@ -169,6 +175,7 @@ class _VipAnimatedFrameAuto extends StatefulWidget {
     this.assetUrl,
     this.assetHeaders,
     this.videoUrl,
+    this.animationMs,
   });
 
   final Widget child;
@@ -181,6 +188,9 @@ class _VipAnimatedFrameAuto extends StatefulWidget {
   /// Direct R2 URL of the Tencent VAP alpha-video for this frame.
   /// Null/empty = no video: the PNG still is shown directly.
   final String? videoUrl;
+
+  /// Animation cycle length in milliseconds from the server catalog.
+  final int? animationMs;
 
   @override
   State<_VipAnimatedFrameAuto> createState() => _VipAnimatedFrameAutoState();
@@ -233,6 +243,7 @@ class _VipAnimatedFrameAutoState extends State<_VipAnimatedFrameAuto> {
           assetUrl: widget.assetUrl,
           assetHeaders: widget.assetHeaders,
           videoUrl: widget.videoUrl,
+          animationMs: widget.animationMs,
           child: widget.child,
         );
       },
@@ -244,12 +255,19 @@ class _VipAnimatedFrameState extends State<VipAnimatedFrame>
     with SingleTickerProviderStateMixin {
   AnimationController? _controller;
 
-  Duration _durationFor(String? styleId) => Duration(
-        milliseconds: (_freeAnimatedFrameIds.contains(styleId) ||
-                _rocketFrameStyleAliases.containsKey(styleId))
-            ? 2000
-            : 3200,
-      );
+  Duration _durationFor(String? styleId) {
+    // Server catalog value wins when the frame carries one.
+    final int? catalogMs = widget.animationMs;
+    if (catalogMs != null && catalogMs > 0) {
+      return Duration(milliseconds: catalogMs);
+    }
+    return Duration(
+      milliseconds: (_freeAnimatedFrameIds.contains(styleId) ||
+              _rocketFrameStyleAliases.containsKey(styleId))
+          ? 2000
+          : 3200,
+    );
+  }
 
   @override
   void initState() {
@@ -269,7 +287,8 @@ class _VipAnimatedFrameState extends State<VipAnimatedFrame>
     super.didUpdateWidget(oldWidget);
     final AnimationController? controller = _controller;
     if (controller == null) return;
-    if (oldWidget.styleId != widget.styleId) {
+    if (oldWidget.styleId != widget.styleId ||
+        oldWidget.animationMs != widget.animationMs) {
       controller.duration = _durationFor(widget.styleId);
       if (widget.enabled) {
         controller
@@ -303,6 +322,7 @@ class _VipAnimatedFrameState extends State<VipAnimatedFrame>
         assetUrl: widget.assetUrl,
         assetHeaders: widget.assetHeaders,
         videoUrl: widget.videoUrl,
+        animationMs: widget.animationMs,
         child: widget.child,
       );
     }
