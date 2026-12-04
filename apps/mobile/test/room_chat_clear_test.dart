@@ -25,7 +25,7 @@ void main() {
     expect(tools, contains('onTap: _clearRoomChat'));
     expect(
       tools,
-      contains("if (tool.\$1 == 'Chat clear') return isRoomAdmin;"),
+      contains("if (isRoomAdmin)\n        _BasicTool(\n            label: 'Chat clear',"),
     );
   });
 
