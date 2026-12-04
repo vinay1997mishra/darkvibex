@@ -27,17 +27,26 @@
       status.textContent = 'Universal APK selected. For Android phones, open this page on the phone to try automatic selection.';
       return;
     }
+    // Known-device fallback: OPPO A54 (CPH2239) is a 64-bit ARM device.
+    // navigator.userAgent usually carries the model even when Client Hints hide it.
+    if (/CPH2239/i.test(navigator.userAgent || '')) {
+      link.href = release + 'VybeD-arm64-v8a-release.apk';
+      status.textContent = 'Compatible APK detected for this phone (OPPO A54). Tap Download VybeD to get it.';
+      return;
+    }
     const ua = navigator.userAgentData;
     if (!ua || typeof ua.getHighEntropyValues !== 'function') {
       status.textContent = 'Your browser does not expose CPU details. Universal APK selected for compatibility.';
       return;
     }
     try {
-      const info = await ua.getHighEntropyValues(['architecture', 'bitness']);
+      const info = await ua.getHighEntropyValues(['architecture', 'bitness', 'model']);
       const arch = String(info.architecture || '').toLowerCase();
       const bits = String(info.bitness || '');
+      const model = String(info.model || '');
       let asset = '';
-      if (arch === 'arm' && bits === '64') asset = 'VybeD-arm64-v8a-release.apk';
+      if (/CPH2239/i.test(model)) asset = 'VybeD-arm64-v8a-release.apk';
+      else if (arch === 'arm' && bits === '64') asset = 'VybeD-arm64-v8a-release.apk';
       else if (arch === 'arm' && bits === '32') asset = 'VybeD-armeabi-v7a-release.apk';
       else if ((arch === 'x86' || arch === 'x86_64') && bits === '64') asset = 'VybeD-x86_64-release.apk';
       if (asset) {
