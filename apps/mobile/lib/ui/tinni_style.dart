@@ -305,36 +305,27 @@ class VybeDGlobalBackground extends StatelessWidget {
     required this.child,
   });
 
-  static const assetPath = 'assets/images/darkvibex_global_bg.webp';
-
   final Widget child;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
+        // Purple-gold background everywhere (Mr. Wrong, 2026-12-05): the
+        // old dark navy/black image is gone. Deep purple (the website's
+        // theme colour) flows into purple and a gold-tinted mauve; the
+        // app's gold text and accents sit on top of it. No blue anywhere.
         decoration: const BoxDecoration(
-          color: TinniPalette.black,
-          image: DecorationImage(
-            image: AssetImage(assetPath),
-            fit: BoxFit.cover,
-            alignment: Alignment.center,
-            filterQuality: FilterQuality.medium,
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color(0xFF1E0B33),
+              Color(0xFF37275C),
+              Color(0xFF8B5D82),
+            ],
+            stops: [0, .5, 1],
           ),
         ),
-        child: DecoratedBox(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Color(0x2601061A),
-                Color(0x120A0B28),
-                Color(0x42020518),
-              ],
-              stops: [0, .48, 1],
-            ),
-          ),
-          child: child,
-        ),
+        child: child,
       );
 }
 

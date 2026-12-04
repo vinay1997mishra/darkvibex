@@ -276,10 +276,20 @@ class BackendApi {
       );
 
   Future<List<Map<String, dynamic>>> profileVisitors({required String userId}) async {
+    final summary = await profileVisitorsSummary(userId: userId);
+    return summary['visitors'] as List<Map<String, dynamic>>;
+  }
+
+  /// Visitors list (last 50) plus the ever-increasing total visits counter
+  /// (Mr. Wrong, 2026-12-05): the tile count keeps growing forever.
+  Future<Map<String, dynamic>> profileVisitorsSummary({required String userId}) async {
     final value = await _json('GET', '/api/users/${Uri.encodeComponent(userId)}/visitors');
     final rows = value?['visitors'];
-    if (rows is! List) return const <Map<String, dynamic>>[];
-    return rows.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList();
+    final visitors = rows is List
+        ? rows.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList()
+        : const <Map<String, dynamic>>[];
+    final total = value?['total'] is num ? (value!['total'] as num).toInt() : 0;
+    return <String, dynamic>{'visitors': visitors, 'total': total};
   }
 
   Future<List<Map<String, dynamic>>> vipSupportTickets({required String userId}) async {
