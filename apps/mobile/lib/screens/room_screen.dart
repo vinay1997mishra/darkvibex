@@ -12572,12 +12572,14 @@ class _RoomScreenState extends State<RoomScreen>
           // Half-screen game overlay (Vinay, 2026-12-03): Girls Party /
           // Greedy Girl play in the bottom half OVER the room — the room
           // (header + seats + chat) stays visible in the top half.
+          // 60% height (Mr. Wrong, 2026-12-04): the full game shows from
+          // the start, no scrolling. The overlay covers the bottom bar too.
           if (_overlayGamePage != null)
             Positioned(
               left: 0,
               right: 0,
               bottom: 0,
-              height: MediaQuery.sizeOf(context).height * 0.55,
+              height: MediaQuery.sizeOf(context).height * 0.60,
               child: Container(
                 decoration: const BoxDecoration(
                   color: Colors.transparent,
@@ -12643,7 +12645,12 @@ class _RoomScreenState extends State<RoomScreen>
             ),
         ],
       ),
-      bottomNavigationBar: AnimatedPadding(
+      // Game open = game screen sits ON TOP of the bottom bar (Mr. Wrong,
+      // 2026-12-04): chat, mic, gift and the rest stay behind the game and
+      // come back when the game closes.
+      bottomNavigationBar: _overlayGamePage != null
+          ? null
+          : AnimatedPadding(
         duration: const Duration(milliseconds: 180),
         curve: Curves.easeOutCubic,
         padding: EdgeInsets.only(
