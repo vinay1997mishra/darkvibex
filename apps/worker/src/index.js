@@ -1661,6 +1661,7 @@ async function initializeUsersSchema(db) {
     ["role", "TEXT NOT NULL DEFAULT 'user'"],
     ["coins", "INTEGER NOT NULL DEFAULT 0"],
     ["diamonds", "INTEGER NOT NULL DEFAULT 0"],
+    ["profile_visits_total", "INTEGER NOT NULL DEFAULT 0"],
     ["vip_level", "INTEGER NOT NULL DEFAULT 0"],
     ["created_at", "INTEGER NOT NULL DEFAULT 0"],
     ["updated_at", "INTEGER NOT NULL DEFAULT 0"],
@@ -7270,13 +7271,10 @@ async function handleApi(request, env, url) {
     const userId = String(parts[2] ?? "").trim();
     const authError = await requireSession(request, env, userId);
     if (authError) return authError;
-    // View Visitors (VIP privilege 'view_visitors', VIP1+): only an
-    // active VIP can see who visited their profile. Visit *recording*
-    // is untouched — it stays open so visitors are still counted.
-    const vip = await getVipStatus(db, userId, now());
-    if (!vip.active || vip.level < 1) {
-      return json({ ok: false, error: "vip_required", required_level: 1 }, { status: 403 });
-    }
+    // Visitors is open to everyone (Mr. Wrong, 2026-12-05): the tile and
+    // the page are never hidden. Non-VIP viewers see the list 95% blurred
+    // in the app; the server always returns the last 50 visitors plus the
+    // ever-increasing total visits counter.
     const rows = await db.prepare(
       `SELECT v.visitor_user_id AS user_id,
               CASE WHEN av.level >= 18 AND av.active_until > ?
@@ -7287,9 +7285,13 @@ async function handleApi(request, env, url) {
          JOIN users u ON u.id = v.visitor_user_id
          LEFT JOIN user_vip av ON av.user_id = v.visitor_user_id
         WHERE v.viewed_user_id = ?
-        ORDER BY v.last_visited_at DESC LIMIT 100`
+        ORDER BY v.last_visited_at DESC LIMIT 50`
     ).bind(now(), userId).all();
-    return json({ ok: true, visitors: rows.results ?? [] });
+    const totalRow = await db.prepare(
+      `SELECT profile_visits_total AS total FROM users WHERE id = ?`
+    ).bind(userId).first();
+    const total = Number(totalRow?.total ?? 0);
+    return json({ ok: true, visitors: rows.results ?? [], total });
   }
 
   if (parts[0] === "api" && parts[1] === "users" && parts.length === 3 && request.method === "GET") {
@@ -7376,6 +7378,20 @@ async function handleApi(request, env, url) {
         await db.prepare(
           "INSERT INTO profile_visitors (viewed_user_id,visitor_user_id,first_visited_at,last_visited_at,visit_count) VALUES (?,?,?,?,1) ON CONFLICT(viewed_user_id,visitor_user_id) DO UPDATE SET last_visited_at=excluded.last_visited_at,visit_count=profile_visitors.visit_count+1"
         ).bind(viewedUserId, viewerId, ts, ts).run();
+        // Total visits counter (Mr. Wrong, 2026-12-05): ever-increasing,
+        // never pruned — the tile count keeps growing forever.
+        await db.prepare(
+          "UPDATE users SET profile_visits_total = COALESCE(profile_visits_total, 0) + 1 WHERE id = ?"
+        ).bind(viewedUserId).run();
+        // Server keeps only the last 50 visitors per user (Mr. Wrong,
+        // 2026-12-05): older rows are pruned from the server. Older
+        // history lives only in the app (locally) and is wiped on delete.
+        await db.prepare(
+          `DELETE FROM profile_visitors WHERE viewed_user_id = ? AND visitor_user_id NOT IN (
+             SELECT visitor_user_id FROM profile_visitors
+              WHERE viewed_user_id = ? ORDER BY last_visited_at DESC LIMIT 50
+           )`
+        ).bind(viewedUserId, viewedUserId).run();
       }
     }
     let currentRoom = null;

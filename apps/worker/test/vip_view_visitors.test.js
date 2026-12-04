@@ -39,7 +39,7 @@ async function sessionToken(userId, secret) {
   return `${input}.${base64url(signature)}`;
 }
 
-test("View Visitors is gated to active VIP1+: VIP1 sees the list, VIP0 gets 403 vip_required", async () => {
+test("View Visitors is open to everyone (Mr. Wrong, 2026-12-05): VIP0 sees the last 50 plus the ever-increasing total", async () => {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(readFileSync(new URL("../schema.sql", import.meta.url), "utf8"));
   const DB = new D1Mock(sqlite);
@@ -59,25 +59,31 @@ test("View Visitors is gated to active VIP1+: VIP1 sees the list, VIP0 gets 403 
   }
   // VIP1: active level 1.
   sqlite.prepare("UPDATE user_vip SET level=1,active_until=?,preferences_json='{}' WHERE user_id='vip1'").run(now + 86400000);
-  // One recorded visit to vip1's profile.
+  // One recorded visit to vip1's profile, total counter set.
   sqlite.prepare("INSERT INTO profile_visitors(viewed_user_id,visitor_user_id,first_visited_at,last_visited_at,visit_count) VALUES(?,?,?,?,?)")
     .run("vip1", "visitor", now, now, 1);
+  sqlite.prepare("UPDATE users SET profile_visits_total=7 WHERE id='vip1'").run();
+  sqlite.prepare("INSERT INTO profile_visitors(viewed_user_id,visitor_user_id,first_visited_at,last_visited_at,visit_count) VALUES(?,?,?,?,?)")
+    .run("regular", "visitor", now, now, 1);
+  sqlite.prepare("UPDATE users SET profile_visits_total=3 WHERE id='regular'").run();
 
-  // VIP1 sees the visitor list.
+  // VIP1 sees the visitor list plus the total.
   const okResponse = await request("/api/users/vip1/visitors", { userId: "vip1" });
   assert.equal(okResponse.status, 200);
   const okBody = await okResponse.json();
   assert.equal(okBody.ok, true);
   assert.equal(okBody.visitors.length, 1);
   assert.equal(okBody.visitors[0].user_id, "visitor");
+  assert.equal(okBody.total, 7);
 
-  // VIP0 (regular) is blocked with vip_required, required_level 1.
-  const deniedResponse = await request("/api/users/regular/visitors", { userId: "regular" });
-  assert.equal(deniedResponse.status, 403);
-  const deniedBody = await deniedResponse.json();
-  assert.equal(deniedBody.ok, false);
-  assert.equal(deniedBody.error, "vip_required");
-  assert.equal(deniedBody.required_level, 1);
+  // VIP0 (regular) also sees the list now — no VIP gate, non-VIP blur
+  // is an app-side presentation detail.
+  const regularResponse = await request("/api/users/regular/visitors", { userId: "regular" });
+  assert.equal(regularResponse.status, 200);
+  const regularBody = await regularResponse.json();
+  assert.equal(regularBody.ok, true);
+  assert.equal(regularBody.visitors.length, 1);
+  assert.equal(regularBody.total, 3);
 
   sqlite.close();
 });

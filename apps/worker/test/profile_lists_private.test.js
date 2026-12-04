@@ -113,33 +113,40 @@ test("another user cannot list someone else's followers or following", async () 
   assert.equal(following.body.error, "forbidden");
 });
 
-test("another user cannot list someone else's visitors; the owner needs VIP1+ to see their own", async () => {
+test("another user cannot list someone else's visitors; the owner sees their own (Mr. Wrong, 2026-12-05: Visitors is open to everyone)", async () => {
   const fx = await fixture();
   const a = await makeUser(fx, "list-visitors-a");
   const b = await makeUser(fx, "list-visitors-b");
   // The table is created by ensureVipSchema at runtime (vip_store.js);
   // the bare schema.sql fixture does not have it yet. The visitors query
-  // also LEFT JOINs user_vip, which needs the same treatment.
+  // also LEFT JOINs user_vip, which needs the same treatment. The
+  // profile_visits_total column is added by ensureUsersSchema at runtime.
   fx.sqlite.exec("CREATE TABLE IF NOT EXISTS profile_visitors (viewed_user_id TEXT NOT NULL, visitor_user_id TEXT NOT NULL, first_visited_at INTEGER NOT NULL, last_visited_at INTEGER NOT NULL, visit_count INTEGER NOT NULL DEFAULT 1, PRIMARY KEY (viewed_user_id, visitor_user_id))");
   fx.sqlite.exec("CREATE TABLE IF NOT EXISTS user_vip (user_id TEXT PRIMARY KEY, level INTEGER NOT NULL DEFAULT 0, exp_balance REAL NOT NULL DEFAULT 0, total_received_coins INTEGER NOT NULL DEFAULT 0, active_until INTEGER, custom_id TEXT UNIQUE, last_id_change_at INTEGER, id_change_level INTEGER NOT NULL DEFAULT 0, preferences_json TEXT NOT NULL DEFAULT '{}', free_say_hi_used INTEGER NOT NULL DEFAULT 0, free_say_hi_cycle TEXT NOT NULL DEFAULT '', exp_rate_version INTEGER NOT NULL DEFAULT 3, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)");
+  const hasTotal = fx.sqlite.prepare("SELECT COUNT(*) AS n FROM pragma_table_info('users') WHERE name='profile_visits_total'").get();
+  if (!hasTotal || Number(hasTotal.n) === 0) {
+    fx.sqlite.exec("ALTER TABLE users ADD COLUMN profile_visits_total INTEGER NOT NULL DEFAULT 0");
+  }
 
   const visitors = await fx.request(`/api/users/${b}/visitors`, { userId: a });
   assert.equal(visitors.status, 403, JSON.stringify(visitors.body));
   assert.equal(visitors.body.error, "forbidden");
 
-  // View Visitors is a VIP1+ privilege: the owner (VIP0) is blocked too.
-  const ownVisitorsBlocked = await fx.request(`/api/users/${b}/visitors`, { userId: b });
-  assert.equal(ownVisitorsBlocked.status, 403, JSON.stringify(ownVisitorsBlocked.body));
-  assert.equal(ownVisitorsBlocked.body.error, "vip_required");
+  // Visitors is open to everyone now: the owner (VIP0) sees their own
+  // list too (non-VIP blur is an app-side presentation detail).
+  const ownVisitors = await fx.request(`/api/users/${b}/visitors`, { userId: b });
+  assert.equal(ownVisitors.status, 200, JSON.stringify(ownVisitors.body));
+  assert.equal(ownVisitors.body.ok, true);
+  assert.equal(ownVisitors.body.total, 0);
 
-  // Once the owner is an active VIP1, their own visitors list opens.
+  // Once the owner is an active VIP1, their own visitors list still opens.
   // (The earlier visitors call already created B's user_vip row via
   // getVipStatus, so this is an UPDATE, not an INSERT.)
   fx.sqlite.prepare("UPDATE user_vip SET level=1,active_until=? WHERE user_id=?")
     .run(Date.now() + 86400000, b);
-  const ownVisitors = await fx.request(`/api/users/${b}/visitors`, { userId: b });
-  assert.equal(ownVisitors.status, 200, JSON.stringify(ownVisitors.body));
-  assert.equal(ownVisitors.body.ok, true);
+  const ownVisitorsVip = await fx.request(`/api/users/${b}/visitors`, { userId: b });
+  assert.equal(ownVisitorsVip.status, 200, JSON.stringify(ownVisitorsVip.body));
+  assert.equal(ownVisitorsVip.body.ok, true);
 });
 
 test("follow and unfollow stay owner-only", async () => {

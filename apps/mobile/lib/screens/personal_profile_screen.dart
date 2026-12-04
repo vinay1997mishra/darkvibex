@@ -445,8 +445,15 @@ class _PersonalProfileScreenState extends State<PersonalProfileScreen> {
     final avatar = currentAvatar();
     final cover = _mediaProvider(media['cover']);
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      // Light purple-gold background (Mr. Wrong, 2026-12-05): the Edit
+      // Profile page shows the same light purple as the profile page
+      // (0xFFF4E8FE), not the dark TinniBackground.
+      backgroundColor: const Color(0xFFF4E8FE),
       appBar: AppBar(
+        backgroundColor: const Color(0xFFF4E8FE),
+        foregroundColor: Colors.black87,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
         title: const Text('Personal profile'),
         actions: [
           TextButton(
@@ -455,8 +462,7 @@ class _PersonalProfileScreenState extends State<PersonalProfileScreen> {
           ),
         ],
       ),
-      body: TinniBackground(
-        child: ListView(
+      body: ListView(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 30),
           children: [
             InkWell(
@@ -762,7 +768,6 @@ class _PersonalProfileScreenState extends State<PersonalProfileScreen> {
             ),
           ],
         ),
-      ),
     );
   }
 }

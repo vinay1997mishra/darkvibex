@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -53,12 +54,32 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   AppState get state => widget.state;
   Map<String, dynamic> socialStats = const <String, dynamic>{};
+  // Latest visitor DP + total visitors count for the Visitors tile
+  // (Mr. Wrong, 2026-12-05): the tile is always visible, shows 1 DP
+  // circle above "Visitors" and the ever-increasing total beside it.
+  String latestVisitorAvatarKey = '';
+  int totalVisitors = 0;
 
   @override
   void initState() {
     super.initState();
     _loadSocialStats();
+    _loadVisitorsTile();
     _applyPrivacyProtection();
+  }
+
+  Future<void> _loadVisitorsTile() async {
+    final summary = await state.backend.profileVisitorsSummary(
+      userId: state.userId,
+    );
+    if (!mounted) return;
+    final visitors = summary['visitors'] as List<Map<String, dynamic>>;
+    setState(() {
+      totalVisitors = summary['total'] as int;
+      latestVisitorAvatarKey = visitors.isEmpty
+          ? ''
+          : (visitors.first['avatar_key']?.toString() ?? '');
+    });
   }
 
   void _applyPrivacyProtection() {
@@ -260,25 +281,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(16),
+                  // Semi-transparent dark card (Mr. Wrong, 2026-12-05):
+                  // the purple-gold global background shows through.
+                  // No blue anywhere — the card border is gold now.
                   gradient: profileBackgroundId != null ||
                           profileCardId != null
                       ? const LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                           colors: <Color>[
-                            Color(0xFF281230),
-                            Color(0xFF0E0A11),
-                            Color(0xFF301E0A),
+                            Color(0xB3281230),
+                            Color(0xB30E0A11),
+                            Color(0xB3301E0A),
                           ],
                         )
                       : null,
                   color: profileBackgroundId == null &&
                           profileCardId == null
-                      ? TinniPalette.panel
+                      ? const Color(0xB3121230)
                       : null,
                   border: Border.all(
                     color: profileCardId != null
-                        ? Color(0xFF50D8FF)
+                        ? const Color(0xFFFFD36A)
                         : TinniPalette.bronze,
                     width: profileCardId != null ? 1.6 : 1,
                   ),
@@ -421,22 +445,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ],
                     ),
                   ),
-                  IconButton(
-                    key: const Key('mine-edit-profile'),
-                    onPressed: () => Navigator.of(context)
-                        .push<void>(
-                          MaterialPageRoute<void>(
-                            builder: (_) =>
-                                PersonalProfileScreen(state: state),
-                          ),
-                        )
-                        .then((_) => _loadSocialStats()),
-                    icon: const TinniGlowIcon(
-                      icon: Icons.edit_rounded,
-                      size: 17,
-                      boxSize: 34,
-                    ),
-                  ),
+                  // No edit option on the Mine page (Mr. Wrong, 2026-12-05):
+                  // the square transparent pencil box lives only on the
+                  // profile page (opens after tapping the profile DP).
                 ],
               ),
               ),
@@ -468,41 +479,82 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
                 const _MineDivider(),
+                // Wealth lives in the stats row now (Mr. Wrong, 2026-12-05):
+                // the separate "Wealth level" tile below is gone.
+                _mineCount(
+                  'LV.${((socialStats['wealth'] is Map ? (socialStats['wealth'] as Map)['level'] : 0) ?? 0)}',
+                  darkVibeXText(language, 'wealth'),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => WealthLevelScreen(state: state),
+                    ),
+                  ),
+                ),
+                const _MineDivider(),
                 _mineCount(
                   (socialStats['lifetime_received_coins'] ?? 0).toString(),
                   darkVibeXText(language, 'charm'),
                 ),
-                // View Visitors (VIP privilege 'view_visitors', VIP1+):
-                // the tile only shows for active VIPs.
-                if (state.hasVipPrivilege('view_visitors')) ...[
-                  const _MineDivider(),
-                  Expanded(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () => _showVisitors(context),
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 5),
-                        child: Column(
-                          children: [
-                            Icon(
-                              Icons.visibility_rounded,
-                              color: TinniPalette.gold,
-                              size: 20,
-                            ),
-                            SizedBox(height: 2),
-                            Text(
-                              'Visitors',
-                              style: TextStyle(
-                                color: TinniPalette.muted,
-                                fontSize: 10,
+                const _MineDivider(),
+                // Visitors is NEVER hidden (Mr. Wrong, 2026-12-05): the tile
+                // always shows — 1 DP circle above "Visitors" and the total
+                // visitors count beside the label. The count keeps growing.
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => _showVisitors(context),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 5),
+                      child: Column(
+                        children: [
+                          CircleAvatar(
+                            radius: 11,
+                            backgroundColor: TinniPalette.panel2,
+                            backgroundImage: latestVisitorAvatarKey.isEmpty
+                                ? null
+                                : NetworkImage(
+                                    state.backend.fileUrl(
+                                      latestVisitorAvatarKey,
+                                    ),
+                                    headers: state.backend.fileHeaders,
+                                  ),
+                            child: latestVisitorAvatarKey.isEmpty
+                                ? const Icon(
+                                    Icons.visibility_rounded,
+                                    color: TinniPalette.gold,
+                                    size: 13,
+                                  )
+                                : null,
+                          ),
+                          const SizedBox(height: 2),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Text(
+                                'Visitors',
+                                style: TextStyle(
+                                  color: TinniPalette.muted,
+                                  fontSize: 10,
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
+                              const SizedBox(width: 3),
+                              Text(
+                                totalVisitors.toString(),
+                                style: const TextStyle(
+                                  color: TinniPalette.gold,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                ],
+                ),
               ],
             ),
             const SizedBox(height: 13),
@@ -759,21 +811,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(width: 7),
                 Expanded(
                   child: _mineStatusCard(
-                    title: darkVibeXText(language, 'wealth_level'),
-                    subtitle:
-                        'LV.${((socialStats['wealth'] is Map ? (socialStats['wealth'] as Map)['level'] : 0) ?? 0)}',
-                    icon: Icons.diamond_rounded,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => WealthLevelScreen(state: state),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: _mineStatusCard(
                     title: 'Dollar Level',
                     subtitle:
                         'LV.${((socialStats['dollar_level'] is Map ? (socialStats['dollar_level'] as Map)['level'] : 0) ?? 0)}',
@@ -987,10 +1024,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Container(
           padding: const EdgeInsets.fromLTRB(11, 9, 9, 9),
           decoration: BoxDecoration(
+            // Semi-transparent dark card (Mr. Wrong, 2026-12-05): the
+            // purple-gold global background shows through.
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: <Color>[Color(0xF5172044), Color(0xF50D1531)],
+              colors: <Color>[Color(0xB3172044), Color(0xB30D1531)],
             ),
             borderRadius: BorderRadius.circular(13),
             border: Border.all(color: accent.withValues(alpha: .48)),
@@ -1451,8 +1490,12 @@ class _VisitorsListScreen extends StatefulWidget {
 
 class _VisitorsListScreenState extends State<_VisitorsListScreen> {
   bool loading = true;
-  bool locked = false;
   List<Map<String, dynamic>> visitors = <Map<String, dynamic>>[];
+
+  // Visitors is NEVER hidden (Mr. Wrong, 2026-12-05): the page opens for
+  // everyone. Non-VIP viewers see the list 95% blurred (shapes only, not
+  // identifiable); VIPs see it clear.
+  bool get _blurred => !widget.state.hasVipPrivilege('view_visitors');
 
   @override
   void initState() {
@@ -1461,23 +1504,14 @@ class _VisitorsListScreenState extends State<_VisitorsListScreen> {
   }
 
   Future<void> _load() async {
-    // View Visitors is a VIP1+ privilege — the worker returns 403 for
-    // anyone else, and profileVisitors() yields an empty list on error,
-    // so the locked state is decided here, not from the empty list.
-    if (!widget.state.hasVipPrivilege('view_visitors')) {
-      if (!mounted) return;
-      setState(() {
-        locked = true;
-        loading = false;
-      });
-      return;
-    }
     final rows = await widget.state.backend.profileVisitors(
       userId: widget.state.userId,
     );
     if (!mounted) return;
     setState(() {
-      visitors = rows;
+      // Server already LIMITs to the last 50; keep only the last 50 here
+      // too as a guard.
+      visitors = rows.take(50).toList();
       loading = false;
     });
   }
@@ -1532,6 +1566,82 @@ class _VisitorsListScreenState extends State<_VisitorsListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final list = ListView.separated(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      itemCount: visitors.length,
+      separatorBuilder: (_, __) => const Divider(
+        height: 1,
+        indent: 82,
+        color: Color(0xFFE9E9E9),
+      ),
+      itemBuilder: (context, index) {
+        final row = visitors[index];
+        final id = row['user_id']?.toString() ?? '';
+        final name = row['display_name']?.toString().trim();
+        final avatarKey = row['avatar_key']?.toString() ?? '';
+        final visit = _visitDate(row['last_visited_at']);
+        return SizedBox(
+          height: 74,
+          child: Row(
+            children: [
+              const SizedBox(width: 14),
+              GestureDetector(
+                onTap: () => _open(id),
+                child: CircleAvatar(
+                  radius: 27,
+                  backgroundColor: const Color(0xFFF0F0F0),
+                  backgroundImage: _avatar(avatarKey),
+                  child: avatarKey.isEmpty
+                      ? const Icon(
+                          Icons.person_rounded,
+                          color: Colors.black45,
+                        )
+                      : null,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  name == null || name.isEmpty ? 'User' : name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.black,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(right: 18),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      _time(visit),
+                      style: const TextStyle(
+                        color: Colors.black87,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      _date(visit),
+                      style: const TextStyle(
+                        color: Colors.black45,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
     return Scaffold(
       backgroundColor: const Color(0xCCF4E8FE),
       appBar: AppBar(
@@ -1543,97 +1653,21 @@ class _VisitorsListScreenState extends State<_VisitorsListScreen> {
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
-          : locked
+          : visitors.isEmpty
               ? const Center(
                   child: Text(
-                    'Visitors is a VIP feature — get VIP1 to see who visited you',
-                    textAlign: TextAlign.center,
+                    'No visitors yet',
                     style: TextStyle(color: Colors.black54),
                   ),
                 )
-              : visitors.isEmpty
-                  ? const Center(
-                      child: Text(
-                        'No visitors yet',
-                        style: TextStyle(color: Colors.black54),
-                      ),
+              // Non-VIP viewers see the list 95% blurred (Mr. Wrong,
+              // 2026-12-05): shapes only, DP/name/time not identifiable.
+              : _blurred
+                  ? ImageFiltered(
+                      imageFilter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                      child: list,
                     )
-                  : ListView.separated(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  itemCount: visitors.length,
-                  separatorBuilder: (_, __) => const Divider(
-                    height: 1,
-                    indent: 82,
-                    color: Color(0xFFE9E9E9),
-                  ),
-                  itemBuilder: (context, index) {
-                    final row = visitors[index];
-                    final id = row['user_id']?.toString() ?? '';
-                    final name = row['display_name']?.toString().trim();
-                    final avatarKey = row['avatar_key']?.toString() ?? '';
-                    final visit = _visitDate(row['last_visited_at']);
-                    return SizedBox(
-                      height: 74,
-                      child: Row(
-                        children: [
-                          const SizedBox(width: 14),
-                          GestureDetector(
-                            onTap: () => _open(id),
-                            child: CircleAvatar(
-                              radius: 27,
-                              backgroundColor: const Color(0xFFF0F0F0),
-                              backgroundImage: _avatar(avatarKey),
-                              child: avatarKey.isEmpty
-                                  ? const Icon(
-                                      Icons.person_rounded,
-                                      color: Colors.black45,
-                                    )
-                                  : null,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              name == null || name.isEmpty ? 'User' : name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.black,
-                                fontSize: 17,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(right: 18),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  _time(visit),
-                                  style: const TextStyle(
-                                    color: Colors.black87,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  _date(visit),
-                                  style: const TextStyle(
-                                    color: Colors.black45,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
+                  : list,
     );
   }
 }
@@ -1659,6 +1693,11 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   List<Map<String, dynamic>> medals = const <Map<String, dynamic>>[];
   Map<String, dynamic>? cp;
   Map<String, dynamic>? currentRoom;
+  // Cover photo (Mr. Wrong, 2026-12-05): the user uploads it in Edit
+  // Profile; it shows as the profile header background. Root cause of the
+  // cover bug: the screen never fetched profile media, so the cover was
+  // saved but never displayed.
+  String coverKey = '';
   bool loading = true;
   bool isFollowing = false;
   bool isMutual = false;
@@ -1723,6 +1762,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         Future<List<Map<String, dynamic>>>.value(
           const <Map<String, dynamic>>[],
         ),
+      // Cover photo (Mr. Wrong, 2026-12-05): fetched here so the cover
+      // the user set in Edit Profile shows in the profile header.
+      widget.state.backend.profileMedia(userId: resolvedId),
     ]);
 
     final rawStats = values[0] is Map ? values[0] as Map : null;
@@ -1732,6 +1774,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     final following = values[4] == true;
     final friends = values[5] is List ? values[5] as List : const [];
     final blockedRows = values[6] is List ? values[6] as List : const [];
+    final rawMedia = values[7] is Map ? values[7] as Map : null;
 
     if (!mounted) return;
     setState(() {
@@ -1757,6 +1800,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       isBlocked = blockedRows.whereType<Map>().any(
             (row) => row['user_id']?.toString() == resolvedId,
           );
+      coverKey = rawMedia?['cover']?.toString() ?? '';
       loading = false;
     });
   }
@@ -3526,6 +3570,34 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
             Positioned.fill(
               child: SvgPicture.network(profileAsset, fit: BoxFit.cover),
             ),
+          // Cover photo (Mr. Wrong, 2026-12-05): the photo the user set
+          // in Edit Profile shows as the header background (when no VIP
+          // profile card is equipped). A dark bottom gradient keeps the
+          // DP / name / stats readable over the photo.
+          if (!hasProfileCard && coverKey.isNotEmpty)
+            Positioned.fill(
+              child: Image.network(
+                widget.state.backend.fileUrl(coverKey),
+                headers: widget.state.backend.fileHeaders,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              ),
+            ),
+          if (!hasProfileCard && coverKey.isNotEmpty)
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: <Color>[
+                      Colors.black.withValues(alpha: .05),
+                      Colors.black.withValues(alpha: .45),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           SafeArea(
             bottom: false,
             child: Stack(
@@ -3546,6 +3618,44 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 top: 0,
                 right: 4,
                 child: _profileMoreMenu(),
+              ),
+            // Square transparent pencil box, top-right (Mr. Wrong,
+            // 2026-12-05): ONLY the ID owner sees it, on their own profile
+            // page. Only the box outline + pencil are visible; the profile
+            // background shows through. Tap opens the full Edit Profile.
+            // Other users never see it.
+            if (isSelf)
+              Positioned(
+                top: 8,
+                right: 8,
+                child: GestureDetector(
+                  key: const Key('profile-edit-pencil-box'),
+                  onTap: () => Navigator.of(context)
+                      .push<void>(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              PersonalProfileScreen(state: widget.state),
+                        ),
+                      )
+                      .then((_) => _load()),
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: .85),
+                        width: 1.5,
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.edit_rounded,
+                      color: Colors.white,
+                      size: 18,
+                    ),
+                  ),
+                ),
               ),
             if (currentRoom != null)
               Positioned(
