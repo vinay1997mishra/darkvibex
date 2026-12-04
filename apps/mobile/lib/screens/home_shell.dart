@@ -20,6 +20,7 @@ import 'mine_social_screens.dart';
 import 'top_families_screen.dart';
 import 'profile_screen.dart';
 import 'ranking_screen.dart';
+import 'global_search_screen.dart';
 import 'room_screen.dart';
 import 'weekly_sign_in_dialog.dart';
 import 'vip_daily_reward_dialog.dart';
@@ -1977,9 +1978,9 @@ class _DiscoverHomeState extends State<_DiscoverHome> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
         children: [
-          const Row(
+          Row(
             children: [
-              Text(
+              const Text(
                 'Discover',
                 style: TextStyle(
                   color: Color(0xFF2A2140),
@@ -1987,8 +1988,18 @@ class _DiscoverHomeState extends State<_DiscoverHome> {
                   fontWeight: FontWeight.w900,
                 ),
               ),
-              Spacer(),
-              TinniGlowIcon(icon: Icons.explore_rounded),
+              const Spacer(),
+              IconButton(
+                tooltip: 'Search',
+                icon: const Icon(Icons.search_rounded),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        GlobalSearchScreen(state: widget.state),
+                  ),
+                ),
+              ),
+              const TinniGlowIcon(icon: Icons.explore_rounded),
             ],
           ),
           const SizedBox(height: 12),
