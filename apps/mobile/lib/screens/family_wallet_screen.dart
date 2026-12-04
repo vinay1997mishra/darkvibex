@@ -84,7 +84,10 @@ class _FamilyWalletScreenState extends State<FamilyWalletScreen> {
       if (!mounted) return;
       setState(() {
         loading = false;
-        error = e.toString();
+        error = cleanErrorMessage(
+          e.toString(),
+          fallback: 'Family wallet could not be loaded.',
+        );
       });
     }
   }
@@ -138,8 +141,10 @@ class _FamilyWalletScreenState extends State<FamilyWalletScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            result?['error']?.toString().replaceAll('_', ' ') ??
-                'Family coin transfer failed.',
+            cleanErrorMessage(
+              result?['error']?.toString().replaceAll('_', ' '),
+              fallback: 'Family coin transfer failed.',
+            ),
           ),
         ),
       );

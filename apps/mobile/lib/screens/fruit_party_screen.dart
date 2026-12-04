@@ -468,7 +468,7 @@ class _FruitPartyScreenState extends State<FruitPartyScreen> {
           _ => raw.replaceAll('_', ' '),
         };
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error)),
+          SnackBar(content: Text(cleanErrorMessage(error))),
         );
       }
     } finally {

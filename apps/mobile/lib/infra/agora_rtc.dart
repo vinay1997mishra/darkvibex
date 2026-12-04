@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:flutter/foundation.dart';
 
+import '../ui/tinni_style.dart';
 import 'backend_http.dart';
 import 'realtime.dart';
 
@@ -317,7 +318,12 @@ class AgoraRtcAdapter implements RtcAdapter {
         ? decoded.map((key, value) => MapEntry(key.toString(), value))
         : <String, dynamic>{};
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw StateError(data['error']?.toString() ?? 'Unable to connect Agora voice');
+      throw StateError(
+        cleanErrorMessage(
+          data['error']?.toString(),
+          fallback: 'Unable to connect voice',
+        ),
+      );
     }
     return data;
   }

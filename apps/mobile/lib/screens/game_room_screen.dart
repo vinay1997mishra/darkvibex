@@ -634,8 +634,10 @@ class _SharedGameRoomScreenState extends State<SharedGameRoomScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            result?['error']?.toString().replaceAll('_', ' ') ??
-                'Gift could not be sent.',
+            cleanErrorMessage(
+              result?['error']?.toString().replaceAll('_', ' '),
+              fallback: 'Gift could not be sent.',
+            ),
           ),
         ),
       );

@@ -270,7 +270,11 @@ class _GiftsScreenState extends State<GiftsScreen> {
     } else {
       final error = result?['error']?.toString() ?? 'Gift could not be sent.';
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.replaceAll('_', ' '))),
+        SnackBar(
+          content: Text(
+            cleanErrorMessage(error, fallback: 'Gift could not be sent.'),
+          ),
+        ),
       );
     }
   }

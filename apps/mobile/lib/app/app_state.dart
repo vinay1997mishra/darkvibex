@@ -11,6 +11,7 @@ import '../call/call_ringtone.dart';
 import '../i18n/vybed_localization.dart';
 import '../infra/backend_api.dart';
 import '../infra/local_message_cache.dart';
+import '../ui/tinni_style.dart';
 import '../vip/vip_policy.dart';
 
 class RoomSummary {
@@ -1293,7 +1294,10 @@ class AppState extends ChangeNotifier {
       enabled: enabled,
     );
     if (result?['ok'] != true) {
-      vipError = result?['error']?.toString() ?? 'VIP setting could not be saved.';
+      vipError = cleanErrorMessage(
+        result?['error']?.toString(),
+        fallback: 'VIP setting could not be saved.',
+      );
       notifyListeners();
       return false;
     }
@@ -1315,7 +1319,10 @@ class AppState extends ChangeNotifier {
       message: message,
     );
     if (result?['ok'] != true) {
-      vipError = result?['error']?.toString() ?? 'Free Say Hi could not be sent.';
+      vipError = cleanErrorMessage(
+        result?['error']?.toString(),
+        fallback: 'Free Say Hi could not be sent.',
+      );
       notifyListeners();
       return false;
     }
@@ -1342,7 +1349,10 @@ class AppState extends ChangeNotifier {
       customId: clean,
     );
     if (result?['ok'] != true) {
-      vipError = result?['error']?.toString() ?? 'Unique ID could not be changed.';
+      vipError = cleanErrorMessage(
+        result?['error']?.toString(),
+        fallback: 'Unique ID could not be changed.',
+      );
       notifyListeners();
       return false;
     }
@@ -1514,8 +1524,11 @@ class AppState extends ChangeNotifier {
         authError = null;
         return true;
       }
-      authError = result?['error']?.toString() ??
-          'Language is active on this device; account sync will retry later.';
+      authError = cleanErrorMessage(
+        result?['error']?.toString(),
+        fallback:
+            'Language is active on this device; account sync will retry later.',
+      );
       notifyListeners();
       return false;
     } catch (error) {
