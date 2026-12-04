@@ -1125,13 +1125,51 @@ class _RoomScreenState extends State<RoomScreen>
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
+          backgroundColor: Colors.black.withValues(alpha: 0.7),
           title: const Text('Room rules & agreement'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Please read the VybeD Terms and Privacy notice before using room chat and voice. Be respectful, do not share unlawful or harmful content, and remember that other room participants can see or hear what you share.'),
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      const TextSpan(text: 'Please read the VybeD '),
+                      TextSpan(
+                        text: 'Terms and Privacy notice',
+                        style: TextStyle(fontWeight: FontWeight.bold, color: TinniPalette.gold),
+                      ),
+                      const TextSpan(text: ' before using room chat and voice. '),
+                      TextSpan(
+                        text: 'Be respectful',
+                        style: TextStyle(fontWeight: FontWeight.bold, color: TinniPalette.gold),
+                      ),
+                      const TextSpan(text: ', do not share '),
+                      TextSpan(
+                        text: 'unlawful or harmful',
+                        style: TextStyle(fontWeight: FontWeight.bold, color: TinniPalette.gold),
+                      ),
+                      const TextSpan(text: ' content, and remember that other room participants '),
+                      TextSpan(
+                        text: 'can see or hear',
+                        style: TextStyle(fontWeight: FontWeight.bold, color: TinniPalette.gold),
+                      ),
+                      const TextSpan(text: ' what you share. If you do any of this, '),
+                      TextSpan(
+                        text: 'action may be taken against you',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: TinniPalette.gold,
+                          decoration: TextDecoration.underline,
+                          decorationColor: Colors.red,
+                          decorationThickness: 2,
+                        ),
+                      ),
+                      const TextSpan(text: '.'),
+                    ],
+                  ),
+                ),
                 TextButton(
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
                     builder: (_) => const LegalPolicyScreen(),
