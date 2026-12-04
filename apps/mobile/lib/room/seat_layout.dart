@@ -1,5 +1,14 @@
 import '../core/seat_policy.dart';
 
+/// The three fixed seat sizes (logical px), chosen by seat count:
+/// Bada 57px for 8-12 seats, Medium 48px for 13-24, Chhota 40px for 25-42.
+double seatSizeTierForCount(int seatCount) {
+  final normalized = normalizeSeatCount(seatCount);
+  if (normalized <= 12) return 57.0;
+  if (normalized <= 24) return 48.0;
+  return 40.0;
+}
+
 class SeatLayoutSpec {
   const SeatLayoutSpec({
     required this.seatCount,

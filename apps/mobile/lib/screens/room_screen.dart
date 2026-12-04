@@ -9526,29 +9526,25 @@ class _RoomScreenState extends State<RoomScreen>
               ),
             ),
           _videoStage(),
-          Expanded(
+          LayoutBuilder(
             key: const Key('vybed-seat-grid'),
-            flex: 11,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final compactSeats = roomSeatCount >= 31;
-                final widthSeatDiameter =
-                    spec.seatDiameter(constraints.maxWidth - 8);
-                final rowLabelSpace = compactSeats
-                    ? 18.0
-                    : (widthSeatDiameter < 48 ? 28.0 : 38.0);
-                final heightSeatDiameter =
-                    (constraints.maxHeight / spec.rows) - rowLabelSpace;
-                final diameter =
-                    (widthSeatDiameter < heightSeatDiameter
-                            ? widthSeatDiameter
-                            : heightSeatDiameter)
-                        .clamp(compactSeats ? 22.0 : 30.0, 68.0)
-                        .toDouble();
-                final seatWidth =
-                    (diameter + (diameter < 44 ? 8 : 16))
-                        .clamp(38.0, 78.0)
-                        .toDouble();
+            builder: (context, constraints) {
+              final compactSeats = roomSeatCount >= 31;
+              // Three fixed seat sizes: 57px (8-12 seats), 48px (13-24),
+              // 40px (25-42). Capped by width so seats always fit.
+              final tierSize = seatSizeTierForCount(roomSeatCount);
+              final widthSeatDiameter =
+                  spec.seatDiameter(constraints.maxWidth - 8);
+              final diameter =
+                  (tierSize < widthSeatDiameter ? tierSize : widthSeatDiameter);
+              final rowLabelSpace = compactSeats
+                  ? 18.0
+                  : (diameter < 48 ? 28.0 : 38.0);
+              final gridHeight = (diameter + rowLabelSpace) * spec.rows;
+              final seatWidth =
+                  (diameter + (diameter < 44 ? 8 : 16))
+                      .clamp(38.0, 78.0)
+                      .toDouble();
 
                 Widget seatTile(int seat) {
                   final mine = mySeat == seat;
@@ -9877,9 +9873,11 @@ class _RoomScreenState extends State<RoomScreen>
                   );
                 }
 
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 2),
-                  child: Column(
+                return SizedBox(
+                  height: gridHeight,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 2),
+                    child: Column(
                     children: [
                       for (var row = 0; row < spec.rows; row++)
                         Expanded(
@@ -9906,11 +9904,11 @@ class _RoomScreenState extends State<RoomScreen>
                           ),
                         ),
                     ],
+                    ),
                   ),
                 );
               },
             ),
-          ),
           Expanded(
             flex: 9,
             child: Container(
