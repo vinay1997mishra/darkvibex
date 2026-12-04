@@ -12579,7 +12579,7 @@ class _RoomScreenState extends State<RoomScreen>
               left: 0,
               right: 0,
               bottom: 0,
-              height: MediaQuery.sizeOf(context).height * 0.60,
+              height: MediaQuery.sizeOf(context).height * 0.75,
               child: Container(
                 decoration: const BoxDecoration(
                   color: Colors.transparent,
