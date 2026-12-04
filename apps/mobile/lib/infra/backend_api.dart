@@ -1574,6 +1574,9 @@ class BackendApi {
   Future<Map<String, dynamic>?> equipCosmetic({required String userId, required String itemId}) =>
       _json('POST', '/api/cosmetics/equip', returnErrorBody: true, body: {'user_id': userId, 'item_id': itemId});
 
+  Future<Map<String, dynamic>?> unequipCosmetic({required String userId, required String itemId}) =>
+      _json('POST', '/api/cosmetics/unequip', returnErrorBody: true, body: {'user_id': userId, 'item_id': itemId});
+
   Future<Map<String, dynamic>?> idLevelStatus({required String userId}) =>
       _json('GET', '/api/id-level?user_id=${Uri.encodeQueryComponent(userId)}');
 
