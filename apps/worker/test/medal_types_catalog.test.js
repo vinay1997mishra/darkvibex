@@ -13,6 +13,10 @@ import {
   medalTypeValidityText,
   medalTypeIsPermanent,
 } from "../src/medal_types_catalog.js";
+import { setAssetBaseUrl } from "../src/vehicle_entry_animals.js";
+
+const R2_BASE = "https://pub-0577c2bbe5f6499eb0dd9e44ec5cae8a.r2.dev";
+setAssetBaseUrl(R2_BASE);
 
 test("medal types: PK and Verified are NOT in the catalog", () => {
   assert.equal("pk" in MEDAL_TYPE_LEVELS, false);

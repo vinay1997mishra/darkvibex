@@ -1949,6 +1949,15 @@ async function ensureRoomSettingsTable(db) {
   try {
     await db.prepare("ALTER TABLE room_settings ADD COLUMN lock_password_code TEXT NOT NULL DEFAULT ''").run();
   } catch (_) {}
+  try {
+    await db.prepare("ALTER TABLE room_settings ADD COLUMN join_mode TEXT NOT NULL DEFAULT 'direct'").run();
+  } catch (_) {}
+  try {
+    await db.prepare("ALTER TABLE room_settings ADD COLUMN name_reward_claimed INTEGER NOT NULL DEFAULT 0").run();
+  } catch (_) {}
+  try {
+    await db.prepare("ALTER TABLE room_settings ADD COLUMN announcement_reward_claimed INTEGER NOT NULL DEFAULT 0").run();
+  } catch (_) {}
 }
 
 
@@ -2065,6 +2074,25 @@ async function ensureProfileMediaTable(db) {
   )`).run();
 }
 
+// Room BGM broadcast state (VybeD, 2026-12-04). The room's "now
+// playing" song is shared via the Worker (no Oracle needed): a user
+// on a seat picks a song from their BGM playlist and broadcasts it;
+// every room member's app polls this and shows the song. The actual
+// AUDIO still plays on each phone from its own local library (the
+// live audio stream itself waits for the Oracle/LiveKit server).
+async function ensureRoomBgmTable(db) {
+  await db.prepare(`CREATE TABLE IF NOT EXISTS room_bgm (
+    room_id TEXT PRIMARY KEY,
+    song_title TEXT NOT NULL DEFAULT '',
+    singer TEXT NOT NULL DEFAULT '',
+    started_by_user_id TEXT NOT NULL DEFAULT '',
+    started_by_name TEXT NOT NULL DEFAULT '',
+    started_at INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'stopped',
+    FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE
+  )`).run();
+}
+
 async function ensureRoomLuckyNumberTable(db) {
   await db.prepare(`CREATE TABLE IF NOT EXISTS room_lucky_numbers (
     id TEXT PRIMARY KEY,
@@ -2079,6 +2107,147 @@ async function ensureRoomLuckyNumberTable(db) {
   await db.prepare(
     "CREATE INDEX IF NOT EXISTS idx_room_lucky_numbers_room_time ON room_lucky_numbers(room_id, created_at DESC)"
   ).run();
+}
+
+// Lucky Number MULTIPLAYER game (VybeD design, 2026-12-04): owner/admin
+// starts; Price Free/10k/2lc/3lc/5lc + Range 1-9/10-99/100-999 +
+// Participate AUTO 10 (max 10 join). Join window 60s; draw window 120s
+// per round; highest number wins; tie = tied re-draw (120s again);
+// winner gets pot minus 10% tax (5% room owner + 5% company); neither
+// draws = each gets entry back minus 10% (company keeps it); a player
+// who doesn't draw loses their entry (no return).
+async function ensureLuckyGameTables(db) {
+  await db.prepare(`CREATE TABLE IF NOT EXISTS room_lucky_games (
+    id TEXT PRIMARY KEY,
+    room_id TEXT NOT NULL,
+    creator_user_id TEXT NOT NULL,
+    price INTEGER NOT NULL DEFAULT 0,
+    range_min INTEGER NOT NULL DEFAULT 10,
+    range_max INTEGER NOT NULL DEFAULT 99,
+    status TEXT NOT NULL DEFAULT 'joining',
+    round INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL,
+    join_deadline_at INTEGER NOT NULL,
+    draw_deadline_at INTEGER,
+    winner_user_id TEXT,
+    pot INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE,
+    FOREIGN KEY (creator_user_id) REFERENCES users(id) ON DELETE CASCADE
+  )`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS room_lucky_game_players (
+    game_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    seat_index INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'joined',
+    drawn_number INTEGER,
+    display_name TEXT NOT NULL DEFAULT '',
+    avatar_key TEXT NOT NULL DEFAULT '',
+    joined_at INTEGER NOT NULL,
+    PRIMARY KEY (game_id, user_id),
+    FOREIGN KEY (game_id) REFERENCES room_lucky_games(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  )`).run();
+  await db.prepare(
+    "CREATE INDEX IF NOT EXISTS idx_lucky_games_room_status ON room_lucky_games(room_id, status, created_at DESC)"
+  ).run();
+}
+
+// Resolve a Lucky Number multiplayer game: called on read and on draw.
+// Returns the game row (possibly updated). Handles: draw deadline passed
+// (winner / tie re-draw round / auto-win / neither-draws refund), and
+// finalises the pot (winner 90%, room owner 5%, company 5%).
+async function resolveLuckyGame(db, game) {
+  const ts = now();
+  if (game.status !== "drawing" || !game.draw_deadline_at) return game;
+  if (ts < Number(game.draw_deadline_at)) return game;
+  const players = await db.prepare(
+    `SELECT user_id, status, drawn_number FROM room_lucky_game_players
+      WHERE game_id = ? ORDER BY seat_index ASC`
+  ).bind(game.id).all();
+  const rows = players.results ?? [];
+  const drawn = rows.filter((r) => r.status === "drawn" && r.drawn_number != null);
+  if (drawn.length === 0) {
+    // Nobody drew: each joined player gets entry back minus 10%
+    // (company keeps the 10%); no winner.
+    const joined = rows.filter((r) => r.status === "joined" || r.status === "drawn");
+    const refund = Math.floor(Number(game.price) * 0.9);
+    const batch = [];
+    for (const p of joined) {
+      if (refund > 0) {
+        batch.push(db.prepare("UPDATE users SET coins = coins + ? WHERE id = ?").bind(refund, p.user_id));
+      }
+      batch.push(db.prepare("UPDATE room_lucky_game_players SET status = 'no_draw' WHERE game_id = ? AND user_id = ?").bind(game.id, p.user_id));
+    }
+    batch.push(db.prepare("UPDATE room_lucky_games SET status = 'finished' WHERE id = ?").bind(game.id));
+    if (batch.length) await db.batch(batch);
+    return { ...game, status: "finished" };
+  }
+  const maxNum = Math.max(...drawn.map((r) => Number(r.drawn_number)));
+  const top = drawn.filter((r) => Number(r.drawn_number) === maxNum);
+  if (top.length > 1) {
+    // Tie at the top: tied players re-draw (120s again); their 1st
+    // draw doesn't count. Others are out of this round.
+    const batch = [];
+    for (const p of rows) {
+      if (top.some((t) => t.user_id === p.user_id)) {
+        batch.push(db.prepare("UPDATE room_lucky_game_players SET status = 'joined', drawn_number = NULL WHERE game_id = ? AND user_id = ?").bind(game.id, p.user_id));
+      } else if (p.status === "drawn") {
+        batch.push(db.prepare("UPDATE room_lucky_game_players SET status = 'out' WHERE game_id = ? AND user_id = ?").bind(game.id, p.user_id));
+      }
+    }
+    batch.push(db.prepare("UPDATE room_lucky_games SET round = round + 1, draw_deadline_at = ? WHERE id = ?").bind(ts + 120000, game.id));
+    await db.batch(batch);
+    return { ...game, round: Number(game.round) + 1, draw_deadline_at: ts + 120000 };
+  }
+  // Single winner: pot = price x players who paid; winner 90%,
+  // room owner 5%, company 5% (company share is kept, not paid out).
+  const winner = top[0];
+  const paidCount = rows.filter((r) => r.status === "drawn" || r.status === "joined" || r.status === "out").length;
+  const pot = Number(game.price) * paidCount;
+  const winnerShare = Math.floor(pot * 0.9);
+  const ownerShare = Math.floor(pot * 0.05);
+  const batch = [];
+  if (winnerShare > 0) {
+    batch.push(db.prepare("UPDATE users SET coins = coins + ? WHERE id = ?").bind(winnerShare, winner.user_id));
+  }
+  if (ownerShare > 0) {
+    batch.push(db.prepare("UPDATE users SET coins = coins + ? WHERE id = ?").bind(ownerShare, game.creator_user_id));
+  }
+  batch.push(db.prepare("UPDATE room_lucky_games SET status = 'finished', winner_user_id = ?, pot = ? WHERE id = ?").bind(winner.user_id, pot, game.id));
+  await db.batch(batch);
+  return { ...game, status: "finished", winner_user_id: winner.user_id, pot };
+}
+
+async function luckyGameState(db, game) {
+  const players = await db.prepare(
+    `SELECT user_id, seat_index, status, drawn_number, display_name, avatar_key, joined_at
+       FROM room_lucky_game_players WHERE game_id = ? ORDER BY seat_index ASC`
+  ).bind(game.id).all();
+  return {
+    id: game.id,
+    room_id: game.room_id,
+    creator_user_id: game.creator_user_id,
+    price: Number(game.price),
+    range_min: Number(game.range_min),
+    range_max: Number(game.range_max),
+    range: `${game.range_min}-${game.range_max}`,
+    status: game.status,
+    round: Number(game.round),
+    created_at: Number(game.created_at),
+    join_deadline_at: Number(game.join_deadline_at),
+    draw_deadline_at: game.draw_deadline_at ? Number(game.draw_deadline_at) : null,
+    winner_user_id: game.winner_user_id ?? null,
+    pot: Number(game.pot ?? 0),
+    players: (players.results ?? []).map((p) => ({
+      user_id: p.user_id,
+      seat_index: Number(p.seat_index),
+      status: p.status,
+      drawn_number: p.drawn_number != null ? Number(p.drawn_number) : null,
+      display_name: p.display_name ?? "",
+      avatar_key: p.avatar_key ?? "",
+      joined_at: Number(p.joined_at),
+    })),
+  };
 }
 
 async function ensureInboxEnvelopeTables(db) {
@@ -2152,6 +2321,16 @@ async function ensureRoomSafetyTables(db) {
       reason TEXT NOT NULL,
       details TEXT NOT NULL DEFAULT '',
       created_at INTEGER NOT NULL,
+      FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE
+    )`
+  ).run();
+  await db.prepare(
+    `CREATE TABLE IF NOT EXISTS room_join_requests (
+      room_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (room_id, user_id),
       FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE
     )`
   ).run();
@@ -2526,6 +2705,8 @@ async function loadRoomSettingsRow(db, roomId) {
             COALESCE(ct.asset_key, '') AS theme_asset_key,
             COALESCE(s.lock_password_code, '') AS lock_password_code,
             CASE WHEN COALESCE(s.lock_password_hash, '') <> '' THEN 1 ELSE 0 END AS lock_password_set,
+            COALESCE(s.name_reward_claimed, 0) AS name_reward_claimed,
+            COALESCE(s.announcement_reward_claimed, 0) AS announcement_reward_claimed,
             CASE WHEN ov.level >= 5 AND ov.active_until > ? THEN COALESCE(s.welcome_image_key, '') ELSE '' END AS welcome_image_key,
             COALESCE(ri.image_key, '') AS avatar_key
        FROM rooms r LEFT JOIN room_settings s ON s.room_id = r.id
@@ -7319,6 +7500,280 @@ async function handleApi(request, env, url) {
     return json({ ok: false, error: "method_not_allowed" }, { status: 405 });
   }
 
+  // Lucky Number MULTIPLAYER game (VybeD design, 2026-12-04).
+  // POST /api/rooms/:id/lucky-game — create (owner/admin only).
+  // GET  /api/rooms/:id/lucky-game — current active game + players.
+  // POST /api/rooms/:id/lucky-game/:gameId/join — tap a seat to join.
+  // POST /api/rooms/:id/lucky-game/:gameId/cancel — creator cancels.
+  // POST /api/rooms/:id/lucky-game/:gameId/start — creator starts
+  //   (wallet re-check: anyone who spent their coins after joining is
+  //   auto-removed with a "removed" flag; then coins are cut).
+  // POST /api/rooms/:id/lucky-game/:gameId/draw — draw your number.
+  if (parts[0] === "api" && parts[1] === "rooms" && parts[3] === "lucky-game") {
+    const roomId = parts[2];
+    await ensureRoomCoreSchema(db);
+    await ensureLuckyGameTables(db);
+    const authError = await requireSession(request, env);
+    if (authError) return authError;
+    const session = await verifySessionToken(bearerToken(request), String(env.SESSION_SECRET));
+    const userId = String(session.sub);
+    const room = await db.prepare("SELECT id, owner_user_id FROM rooms WHERE id = ?").bind(roomId).first();
+    if (!room) return json({ ok: false, error: "room_not_found" }, { status: 404 });
+    const member = await db.prepare(
+      "SELECT 1 AS active FROM room_members WHERE room_id = ? AND user_id = ?"
+    ).bind(roomId, userId).first();
+    if (!member) return json({ ok: false, error: "room_membership_required" }, { status: 403 });
+    const isOwner = String(room.owner_user_id) === userId;
+    const adminRow = isOwner ? null : await db.prepare(
+      "SELECT 1 AS is_admin FROM room_admins WHERE room_id = ? AND user_id = ?"
+    ).bind(roomId, userId).first();
+    const isAdmin = isOwner || !!adminRow;
+
+    // GET current active game (joining or drawing).
+    if (parts.length === 4 && request.method === "GET") {
+      let game = await db.prepare(
+        `SELECT * FROM room_lucky_games WHERE room_id = ? AND status IN ('joining','drawing')
+          ORDER BY created_at DESC LIMIT 1`
+      ).bind(roomId).first();
+      if (!game) return json({ ok: true, game: null });
+      game = await resolveLuckyGame(db, game);
+      return json({ ok: true, game: await luckyGameState(db, game) });
+    }
+
+    // POST create game (owner/admin only).
+    if (parts.length === 4 && request.method === "POST") {
+      if (!isAdmin) return json({ ok: false, error: "room_admin_required" }, { status: 403 });
+      const existing = await db.prepare(
+        `SELECT id FROM room_lucky_games WHERE room_id = ? AND status IN ('joining','drawing') LIMIT 1`
+      ).bind(roomId).first();
+      if (existing) return json({ ok: false, error: "lucky_game_active" }, { status: 409 });
+      const body = await bodyJson(request);
+      const price = Number(body.price ?? 0);
+      const allowedPrices = [0, 10000, 200000, 300000, 500000];
+      if (!allowedPrices.includes(price)) {
+        return json({ ok: false, error: "invalid_lucky_price" }, { status: 400 });
+      }
+      const rangeLabel = String(body.range ?? "10-99");
+      const ranges = { "1-9": [1, 9], "10-99": [10, 99], "100-999": [100, 999] };
+      const range = ranges[rangeLabel];
+      if (!range) return json({ ok: false, error: "invalid_lucky_range" }, { status: 400 });
+      const gameId = "luckygame-" + id();
+      const ts = now();
+      await db.prepare(
+        `INSERT INTO room_lucky_games(id,room_id,creator_user_id,price,range_min,range_max,status,round,created_at,join_deadline_at)
+         VALUES(?,?,?,?,?,'joining',1,?,?)`
+      ).bind(gameId, roomId, userId, price, range[0], range[1], ts, ts + 60000).run();
+      const game = await db.prepare("SELECT * FROM room_lucky_games WHERE id = ?").bind(gameId).first();
+      return json({ ok: true, game: await luckyGameState(db, game) });
+    }
+
+    // Sub-actions on a game: join / cancel / start / draw.
+    if (parts.length === 6 && request.method === "POST") {
+      const gameId = parts[4];
+      const action = parts[5];
+      let game = await db.prepare("SELECT * FROM room_lucky_games WHERE id = ? AND room_id = ?").bind(gameId, roomId).first();
+      if (!game) return json({ ok: false, error: "lucky_game_not_found" }, { status: 404 });
+      game = await resolveLuckyGame(db, game);
+
+      if (action === "join") {
+        if (game.status !== "joining") return json({ ok: false, error: "lucky_game_not_joining" }, { status: 409 });
+        if (now() > Number(game.join_deadline_at)) {
+          return json({ ok: false, error: "lucky_game_join_closed" }, { status: 409 });
+        }
+        const body = await bodyJson(request);
+        const seatIndex = Number(body.seat_index ?? -1);
+        if (!Number.isInteger(seatIndex) || seatIndex < 0 || seatIndex > 9) {
+          return json({ ok: false, error: "invalid_seat" }, { status: 400 });
+        }
+        const taken = await db.prepare(
+          "SELECT user_id FROM room_lucky_game_players WHERE game_id = ? AND seat_index = ?"
+        ).bind(gameId, seatIndex).first();
+        if (taken) return json({ ok: false, error: "seat_taken" }, { status: 409 });
+        const already = await db.prepare(
+          "SELECT user_id FROM room_lucky_game_players WHERE game_id = ? AND user_id = ?"
+        ).bind(gameId, userId).first();
+        if (already) return json({ ok: false, error: "already_joined" }, { status: 409 });
+        const count = await db.prepare(
+          "SELECT COUNT(*) AS n FROM room_lucky_game_players WHERE game_id = ?"
+        ).bind(gameId).first();
+        if (Number(count?.n ?? 0) >= 10) return json({ ok: false, error: "lucky_game_full" }, { status: 409 });
+        // Wallet check BEFORE joining: must have the entry fee.
+        if (Number(game.price) > 0) {
+          const balanceRow = await db.prepare("SELECT coins FROM users WHERE id = ?").bind(userId).first();
+          if (Number(balanceRow?.coins ?? 0) < Number(game.price)) {
+            return json({ ok: false, error: "insufficient_coins" }, { status: 402 });
+          }
+        }
+        const user = await db.prepare("SELECT display_name, avatar_key FROM users WHERE id = ? LIMIT 1").bind(userId).first();
+        await db.prepare(
+          `INSERT INTO room_lucky_game_players(game_id,user_id,seat_index,status,display_name,avatar_key,joined_at)
+           VALUES(?,? ,?,'joined',?,?,?)`
+        ).bind(gameId, userId, seatIndex, String(user?.display_name ?? "User"), String(user?.avatar_key ?? ""), now()).run();
+        game = await db.prepare("SELECT * FROM room_lucky_games WHERE id = ?").bind(gameId).first();
+        return json({ ok: true, game: await luckyGameState(db, game) });
+      }
+
+      if (action === "cancel") {
+        if (String(game.creator_user_id) !== userId) return json({ ok: false, error: "lucky_game_creator_only" }, { status: 403 });
+        if (game.status !== "joining") return json({ ok: false, error: "lucky_game_not_joining" }, { status: 409 });
+        await db.prepare("UPDATE room_lucky_games SET status = 'cancelled' WHERE id = ?").bind(gameId).run();
+        return json({ ok: true, game: null });
+      }
+
+      if (action === "start") {
+        if (String(game.creator_user_id) !== userId) return json({ ok: false, error: "lucky_game_creator_only" }, { status: 403 });
+        if (game.status !== "joining") return json({ ok: false, error: "lucky_game_not_joining" }, { status: 409 });
+        const players = await db.prepare(
+          `SELECT user_id FROM room_lucky_game_players WHERE game_id = ? ORDER BY seat_index ASC`
+        ).bind(gameId).all();
+        const rows = players.results ?? [];
+        if (rows.length < 2) return json({ ok: false, error: "lucky_game_needs_two" }, { status: 409 });
+        // Wallet RE-CHECK at game start: anyone who spent their coins
+        // after joining (gifts/games) is auto-removed ("removed").
+        const price = Number(game.price);
+        const batch = [];
+        const kept = [];
+        for (const p of rows) {
+          if (price > 0) {
+            const balanceRow = await db.prepare("SELECT coins FROM users WHERE id = ?").bind(p.user_id).first();
+            if (Number(balanceRow?.coins ?? 0) < price) {
+              batch.push(db.prepare("UPDATE room_lucky_game_players SET status = 'removed' WHERE game_id = ? AND user_id = ?").bind(gameId, p.user_id));
+              continue;
+            }
+          }
+          kept.push(p);
+        }
+        if (kept.length < 2) {
+          // Too few left after the re-check: cancel, nobody pays.
+          batch.push(db.prepare("UPDATE room_lucky_games SET status = 'cancelled' WHERE id = ?").bind(gameId));
+          if (batch.length) await db.batch(batch);
+          return json({ ok: false, error: "lucky_game_needs_two" }, { status: 409 });
+        }
+        // Cut the entry fee from every kept player, right at start.
+        for (const p of kept) {
+          if (price > 0) {
+            batch.push(db.prepare("UPDATE users SET coins = coins - ? WHERE id = ? AND coins >= ?").bind(price, p.user_id, price));
+          }
+        }
+        batch.push(db.prepare("UPDATE room_lucky_games SET status = 'drawing', draw_deadline_at = ? WHERE id = ?").bind(now() + 120000, gameId));
+        await db.batch(batch);
+        game = await db.prepare("SELECT * FROM room_lucky_games WHERE id = ?").bind(gameId).first();
+        return json({ ok: true, game: await luckyGameState(db, game) });
+      }
+
+      if (action === "draw") {
+        if (game.status !== "drawing") return json({ ok: false, error: "lucky_game_not_drawing" }, { status: 409 });
+        const player = await db.prepare(
+          "SELECT status FROM room_lucky_game_players WHERE game_id = ? AND user_id = ?"
+        ).bind(gameId, userId).first();
+        if (!player || player.status !== "joined") return json({ ok: false, error: "lucky_game_not_joined" }, { status: 403 });
+        if (now() > Number(game.draw_deadline_at)) {
+          game = await resolveLuckyGame(db, game);
+          return json({ ok: false, error: "lucky_game_draw_closed", game: await luckyGameState(db, game) }, { status: 409 });
+        }
+        const rangeMin = Number(game.range_min);
+        const rangeMax = Number(game.range_max);
+        const span = rangeMax - rangeMin + 1;
+        const max = 0x100000000;
+        const accepted = Math.floor(max / span) * span;
+        const raw = new Uint32Array(1);
+        do {
+          crypto.getRandomValues(raw);
+        } while (raw[0] >= accepted);
+        const number = Number(raw[0] % span) + rangeMin;
+        await db.prepare(
+          "UPDATE room_lucky_game_players SET status = 'drawn', drawn_number = ? WHERE game_id = ? AND user_id = ?"
+        ).bind(number, gameId, userId).run();
+        game = await db.prepare("SELECT * FROM room_lucky_games WHERE id = ?").bind(gameId).first();
+        game = await resolveLuckyGame(db, game);
+        return json({ ok: true, number, game: await luckyGameState(db, game) });
+      }
+
+      return json({ ok: false, error: "unknown_lucky_game_action" }, { status: 400 });
+    }
+    return json({ ok: false, error: "method_not_allowed" }, { status: 405 });
+  }
+
+  // Room BGM broadcast (VybeD, 2026-12-04). The Worker only shares the
+  // "now playing" metadata (song title, singer, who started it, when);
+  // the songs themselves stay LOCAL on each phone (never uploaded,
+  // never in R2). A seat user broadcasts; every member's app polls
+  // this and shows the song (and plays it if that phone has it).
+  // GET  /api/rooms/:id/bgm — current now-playing state.
+  // POST /api/rooms/:id/bgm — broadcast a song (seat users only).
+  // POST /api/rooms/:id/bgm/stop — stop the broadcast (broadcaster or admin).
+  if (parts[0] === "api" && parts[1] === "rooms" && parts[3] === "bgm") {
+    const roomId = parts[2];
+    await ensureRoomCoreSchema(db);
+    await ensureRoomBgmTable(db);
+    const authError = await requireSession(request, env);
+    if (authError) return authError;
+    const session = await verifySessionToken(bearerToken(request), String(env.SESSION_SECRET));
+    const userId = String(session.sub);
+    const room = await db.prepare("SELECT id, owner_user_id FROM rooms WHERE id = ?").bind(roomId).first();
+    if (!room) return json({ ok: false, error: "room_not_found" }, { status: 404 });
+    const member = await db.prepare(
+      "SELECT 1 AS active FROM room_members WHERE room_id = ? AND user_id = ?"
+    ).bind(roomId, userId).first();
+    if (!member) return json({ ok: false, error: "room_membership_required" }, { status: 403 });
+
+    if (parts.length === 4 && request.method === "GET") {
+      const row = await db.prepare("SELECT * FROM room_bgm WHERE room_id = ?").bind(roomId).first();
+      if (!row || row.status === "stopped") return json({ ok: true, bgm: null });
+      return json({
+        ok: true,
+        bgm: {
+          room_id: roomId,
+          song_title: row.song_title ?? "",
+          singer: row.singer ?? "",
+          started_by_user_id: row.started_by_user_id ?? "",
+          started_by_name: row.started_by_name ?? "",
+          started_at: Number(row.started_at ?? 0),
+          status: row.status,
+        },
+      });
+    }
+
+    if (parts.length === 4 && request.method === "POST") {
+      // Broadcast: the user must be ON a seat (room_members has a seat).
+      const seatRow = await db.prepare(
+        "SELECT seat_index FROM room_members WHERE room_id = ? AND user_id = ? AND seat_index IS NOT NULL"
+      ).bind(roomId, userId).first();
+      if (!seatRow) return json({ ok: false, error: "bgm_seat_required" }, { status: 403 });
+      const body = await bodyJson(request);
+      const songTitle = String(body.song_title ?? "").trim().slice(0, 120);
+      const singer = String(body.singer ?? "").trim().slice(0, 120);
+      if (!songTitle) return json({ ok: false, error: "bgm_song_required" }, { status: 400 });
+      const user = await db.prepare("SELECT display_name FROM users WHERE id = ? LIMIT 1").bind(userId).first();
+      const ts = now();
+      await db.prepare(
+        `INSERT INTO room_bgm(room_id,song_title,singer,started_by_user_id,started_by_name,started_at,status)
+         VALUES(?,?,?,?,?,?,'playing')
+         ON CONFLICT(room_id) DO UPDATE SET
+           song_title=excluded.song_title, singer=excluded.singer,
+           started_by_user_id=excluded.started_by_user_id,
+           started_by_name=excluded.started_by_name,
+           started_at=excluded.started_at, status='playing'`
+      ).bind(roomId, songTitle, singer, userId, String(user?.display_name ?? "User"), ts).run();
+      return json({ ok: true, bgm: { song_title: songTitle, singer, started_by_user_id: userId, started_by_name: String(user?.display_name ?? "User"), started_at: ts, status: "playing" } });
+    }
+
+    if (parts.length === 5 && parts[4] === "stop" && request.method === "POST") {
+      const row = await db.prepare("SELECT started_by_user_id FROM room_bgm WHERE room_id = ?").bind(roomId).first();
+      if (!row) return json({ ok: true, bgm: null });
+      const isOwner = String(room.owner_user_id) === userId;
+      const adminRow = isOwner ? null : await db.prepare(
+        "SELECT 1 AS is_admin FROM room_admins WHERE room_id = ? AND user_id = ?"
+      ).bind(roomId, userId).first();
+      if (String(row.started_by_user_id) !== userId && !isOwner && !adminRow) {
+        return json({ ok: false, error: "bgm_stop_not_allowed" }, { status: 403 });
+      }
+      await db.prepare("UPDATE room_bgm SET status = 'stopped' WHERE room_id = ?").bind(roomId).run();
+      return json({ ok: true, bgm: null });
+    }
+    return json({ ok: false, error: "method_not_allowed" }, { status: 405 });
+  }
+
   if (parts[0] === "api" && parts[1] === "rooms" && parts.length === 5 &&
       parts[3] === "lucky-pouch" && parts[4] === "claim" && request.method === "POST") {
     const roomId = parts[2];
@@ -7396,13 +7851,42 @@ async function handleApi(request, env, url) {
       const user = await db.prepare(
         "SELECT display_name FROM users WHERE id = ? LIMIT 1"
       ).bind(userId).first();
+      // Lucky Number settings: Price (Free / 2lc / 3lc / 5lc coins)
+      // + Range (1-9 / 10-99 / 100-999). The price is deducted from the
+      // user's coins before the draw; Free costs nothing.
+      const body = await bodyJson(request);
+      const price = Number(body.price ?? 0);
+      const allowedPrices = [0, 10000, 200000, 300000, 500000];
+      if (!allowedPrices.includes(price)) {
+        return json({ ok: false, error: "invalid_lucky_price" }, { status: 400 });
+      }
+      const rangeLabel = String(body.range ?? "10-99");
+      const ranges = { "1-9": [1, 9], "10-99": [10, 99], "100-999": [100, 999] };
+      const range = ranges[rangeLabel];
+      if (!range) {
+        return json({ ok: false, error: "invalid_lucky_range" }, { status: 400 });
+      }
+      if (price > 0) {
+        const balanceRow = await db.prepare(
+          "SELECT coins FROM users WHERE id = ?"
+        ).bind(userId).first();
+        const balance = Number(balanceRow?.coins ?? 0);
+        if (balance < price) {
+          return json({ ok: false, error: "insufficient_coins" }, { status: 402 });
+        }
+        await db.prepare(
+          "UPDATE users SET coins = coins - ? WHERE id = ? AND coins >= ?"
+        ).bind(price, userId, price).run();
+      }
+      const [rangeMin, rangeMax] = range;
+      const span = rangeMax - rangeMin + 1;
       const max = 0x100000000;
-      const accepted = Math.floor(max / 100) * 100;
+      const accepted = Math.floor(max / span) * span;
       const raw = new Uint32Array(1);
       do {
         crypto.getRandomValues(raw);
       } while (raw[0] >= accepted);
-      const number = Number(raw[0] % 100) + 1;
+      const number = Number(raw[0] % span) + rangeMin;
       const eventId = "lucky-" + id();
       const ts = now();
       const displayName = String(user?.display_name ?? "User").trim() || "User";
@@ -8235,7 +8719,8 @@ async function handleApi(request, env, url) {
     const roomAccess = await db.prepare(
       `SELECT r.owner_user_id,r.locked,r.vip_only,r.country_code,
               COALESCE(rc.banned,0) AS owner_room_banned,
-              COALESCE(s.lock_password_hash,'') AS lock_password_hash
+              COALESCE(s.lock_password_hash,'') AS lock_password_hash,
+              COALESCE(s.join_mode,'direct') AS join_mode
          FROM rooms r
          LEFT JOIN room_settings s ON s.room_id=r.id
          LEFT JOIN owner_room_controls rc ON rc.room_id=r.id
@@ -8296,6 +8781,27 @@ async function handleApi(request, env, url) {
       }
     }
     const ts = now();
+    // Join mode (Membership Center): prohibit blocks new joins;
+    // approval turns the join into a pending request for the owner/admin.
+    // The owner always joins directly.
+    const joinMode = String(roomAccess.join_mode ?? "direct");
+    if (roomAccess.owner_user_id !== userId) {
+      if (joinMode === "prohibit") {
+        return json({ ok: false, error: "room_join_prohibited" }, { status: 403 });
+      }
+      if (joinMode === "approval") {
+        const alreadyMember = await db.prepare(
+          "SELECT 1 AS member FROM room_members WHERE room_id=? AND user_id=?"
+        ).bind(roomId, userId).first();
+        if (!alreadyMember) {
+          await ensureRoomSafetyTables(db);
+          await db.prepare(
+            "INSERT INTO room_join_requests (room_id, user_id, status, created_at) VALUES (?, ?, 'pending', ?) ON CONFLICT(room_id, user_id) DO UPDATE SET status='pending', created_at=excluded.created_at"
+          ).bind(roomId, userId, ts).run();
+          return json({ ok: true, join_pending: true });
+        }
+      }
+    }
     await db.batch([
       db.prepare(
         "DELETE FROM room_members WHERE user_id=? AND room_id<>?"
@@ -8885,13 +9391,157 @@ async function loadRoomGiftEventsState(db, roomId, viewerId, after, afterId, eve
     return json({ ok:false,error:"method_not_allowed" }, { status:405 });
   }
 
+  // Room join mode + join requests (Membership Center): the room
+  // owner/admin picks how users join (direct / approval / prohibit).
+  // Approval mode: a join creates a pending request instead of a
+  // membership; the owner/admin approves or rejects it. Prohibit:
+  // nobody new can join (owner always can).
+  if (parts[0] === "api" && parts[1] === "rooms" && parts.length === 4 && parts[3] === "join-mode") {
+    const roomId = parts[2];
+    await ensureRoomSettingsTable(db);
+    const authError = await requireSession(request, env);
+    if (authError) return authError;
+    const session = await verifySessionToken(bearerToken(request), String(env.SESSION_SECRET));
+    const actorId = String(session.sub);
+    const mod = await roomModeratorState(db, roomId, actorId);
+    if (!mod.room) return json({ ok:false,error:"room_not_found" }, { status:404 });
+    if (request.method === "GET") {
+      const row = await db.prepare("SELECT join_mode FROM room_settings WHERE room_id=?").bind(roomId).first();
+      return json({ ok:true, join_mode: String(row?.join_mode ?? "direct") });
+    }
+    if (request.method === "POST") {
+      if (!mod.isOwner && !mod.isAdmin) {
+        return json({ ok:false,error:"room_moderator_required" }, { status:403 });
+      }
+      const body = await bodyJson(request);
+      const mode = String(body.join_mode ?? "").trim();
+      if (!["direct", "approval", "prohibit"].includes(mode)) {
+        return json({ ok:false,error:"invalid_join_mode" }, { status:400 });
+      }
+      await db.prepare(
+        "INSERT INTO room_settings (room_id, updated_at, join_mode) VALUES (?, ?, ?) ON CONFLICT(room_id) DO UPDATE SET join_mode=excluded.join_mode, updated_at=excluded.updated_at"
+      ).bind(roomId, now(), mode).run();
+      return json({ ok:true, join_mode: mode });
+    }
+    return json({ ok:false,error:"method_not_allowed" }, { status:405 });
+  }
+
+  if (parts[0] === "api" && parts[1] === "rooms" && parts.length === 4 && parts[3] === "join-requests") {
+    const roomId = parts[2];
+    await ensureRoomSafetyTables(db);
+    const authError = await requireSession(request, env);
+    if (authError) return authError;
+    const session = await verifySessionToken(bearerToken(request), String(env.SESSION_SECRET));
+    const actorId = String(session.sub);
+    const mod = await roomModeratorState(db, roomId, actorId);
+    if (!mod.room) return json({ ok:false,error:"room_not_found" }, { status:404 });
+    if (!mod.isOwner && !mod.isAdmin) {
+      return json({ ok:false,error:"room_moderator_required" }, { status:403 });
+    }
+    if (request.method === "GET") {
+      const rows = await db.prepare(
+        `SELECT r.user_id,
+                COALESCE(u.display_name,'User') AS display_name,
+                CASE WHEN COALESCE(io.invisible_id,0)=1 THEN 'Hidden' ELSE u.public_id END AS public_id,
+                u.avatar_key,
+                r.created_at
+           FROM room_join_requests r
+           LEFT JOIN users u ON u.id=r.user_id
+           LEFT JOIN owner_user_overrides io ON io.user_id=r.user_id
+          WHERE r.room_id=? AND r.status='pending'
+          ORDER BY r.created_at ASC
+          LIMIT 200`
+      ).bind(roomId).all();
+      return json({ ok:true, requests: rows.results ?? [] });
+    }
+    return json({ ok:false,error:"method_not_allowed" }, { status:405 });
+  }
+
+  if (parts[0] === "api" && parts[1] === "rooms" && parts.length === 6 && parts[3] === "join-requests" && parts[5] === "resolve" && request.method === "POST") {
+    const roomId = parts[2];
+    const targetId = parts[4];
+    await ensureRoomSafetyTables(db);
+    const authError = await requireSession(request, env);
+    if (authError) return authError;
+    const session = await verifySessionToken(bearerToken(request), String(env.SESSION_SECRET));
+    const actorId = String(session.sub);
+    const mod = await roomModeratorState(db, roomId, actorId);
+    if (!mod.room) return json({ ok:false,error:"room_not_found" }, { status:404 });
+    if (!mod.isOwner && !mod.isAdmin) {
+      return json({ ok:false,error:"room_moderator_required" }, { status:403 });
+    }
+    const body = await bodyJson(request);
+    const action = String(body.action ?? "").trim();
+    if (!["approve", "reject"].includes(action)) {
+      return json({ ok:false,error:"invalid_action" }, { status:400 });
+    }
+    const req = await db.prepare(
+      "SELECT 1 AS pending FROM room_join_requests WHERE room_id=? AND user_id=? AND status='pending'"
+    ).bind(roomId, targetId).first();
+    if (!req) return json({ ok:false,error:"request_not_found" }, { status:404 });
+    await db.prepare(
+      "UPDATE room_join_requests SET status=? WHERE room_id=? AND user_id=?"
+    ).bind(action === "approve" ? "approved" : "rejected", roomId, targetId).run();
+    return json({ ok:true, action });
+  }
+
+  // Room onboarding rewards: "Change room name once"
+  // +10800 coins and "Set room announcements of >= 20 words" +16200
+  // coins. One-time per room, owner only. The app shows the card while
+  // the reward is unclaimed and the condition is unmet.
+  if (parts[0] === "api" && parts[1] === "rooms" && parts.length === 4 && parts[3] === "claim-reward" && request.method === "POST") {
+    const roomId = parts[2];
+    await ensureRoomSettingsTable(db);
+    const authError = await requireSession(request, env);
+    if (authError) return authError;
+    const session = await verifySessionToken(bearerToken(request), String(env.SESSION_SECRET));
+    const actorId = String(session.sub);
+    const mod = await roomModeratorState(db, roomId, actorId);
+    if (!mod.room) return json({ ok:false,error:"room_not_found" }, { status:404 });
+    if (!mod.isOwner) {
+      return json({ ok:false,error:"room_owner_required" }, { status:403 });
+    }
+    const body = await bodyJson(request);
+    const type = String(body.type ?? "").trim();
+    if (!["room_name", "announcement"].includes(type)) {
+      return json({ ok:false,error:"invalid_reward_type" }, { status:400 });
+    }
+    const row = await db.prepare(
+      "SELECT announcement, name_reward_claimed, announcement_reward_claimed FROM room_settings LEFT JOIN rooms ON rooms.id=room_settings.room_id WHERE room_id=?"
+    ).bind(roomId).first();
+    const roomRow = await db.prepare("SELECT name FROM rooms WHERE id=?").bind(roomId).first();
+    const claimedCol = type === "room_name" ? "name_reward_claimed" : "announcement_reward_claimed";
+    if (Number(row?.[claimedCol] ?? 0) === 1) {
+      return json({ ok:false,error:"reward_already_claimed" }, { status:409 });
+    }
+    const amount = type === "room_name" ? 10800 : 16200;
+    if (type === "announcement") {
+      const words = String(row?.announcement ?? "").trim().split(/\s+/).filter(Boolean).length;
+      if (words < 20) {
+        return json({ ok:false,error:"announcement_too_short" }, { status:400 });
+      }
+    }
+    if (type === "room_name") {
+      const name = String(roomRow?.name ?? "").trim();
+      if (!name) {
+        return json({ ok:false,error:"room_name_required" }, { status:400 });
+      }
+    }
+    await db.batch([
+      db.prepare(`UPDATE room_settings SET ${claimedCol}=1, updated_at=? WHERE room_id=?`).bind(now(), roomId),
+      db.prepare("UPDATE users SET coins = coins + ? WHERE id=?").bind(amount, actorId),
+    ]);
+    const balance = await db.prepare("SELECT coins FROM users WHERE id=?").bind(actorId).first();
+    return json({ ok:true, amount, coin_balance: Number(balance?.coins ?? 0) });
+  }
+
   if (parts[0] === "api" && parts[1] === "rooms" && parts.length === 4 && parts[3] === "report" && request.method === "POST") {
     const roomId = parts[2];
     const body = await bodyJson(request);
     const userId = String(body.user_id ?? "").trim();
     const reason = String(body.reason ?? "").trim().slice(0, 80);
     const details = String(body.details ?? "").trim().slice(0, 500);
-    const allowedReasons = new Set(["Harassment", "Inappropriate content", "Spam or scam", "Safety concern", "Other"]);
+    const allowedReasons = new Set(["Child Safety", "Pornographic violence", "False advertising", "Politically sensitive", "Infringement", "Personal attack", "Other"]);
     const authError = await requireSession(request, env, userId);
     if (authError) return authError;
     if (!allowedReasons.has(reason)) return json({ ok: false, error: "invalid_report_reason" }, { status: 400 });

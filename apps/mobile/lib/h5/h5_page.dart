@@ -1,7 +1,7 @@
 // H5 pages (VIP, Store, games, voice) load from the backend in a WebView,
 // so the app stays small and content updates without a new APK.
 //
-// The content base is stored in fragments (see hidden_url.dart), Saaky-
+// The content base is stored in fragments (see hidden_url.dart), hidden-
 // style, so the backend address never shows in the app code.
 import 'dart:async';
 import 'dart:convert';

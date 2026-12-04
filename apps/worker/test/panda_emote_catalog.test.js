@@ -14,6 +14,10 @@ import {
   allPandaEmoteVapKeys,
   allPandaEmoteWebmKeys,
 } from "../src/panda_emote_catalog.js";
+import { setAssetBaseUrl } from "../src/vehicle_entry_animals.js";
+
+const R2_BASE = "https://pub-0577c2bbe5f6499eb0dd9e44ec5cae8a.r2.dev";
+setAssetBaseUrl(R2_BASE);
 
 test("panda emotes: exactly the 20 Vinay asked for", () => {
   assert.equal(PANDA_EMOTE_NAMES.length, 20);

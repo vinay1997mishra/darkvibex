@@ -21,6 +21,9 @@ import {
   allVipBadgeUrls,
   R2_PUBLIC_BASE_URL,
 } from "../src/vip_badge_catalog.js";
+import { setAssetBaseUrl } from "../src/vehicle_entry_animals.js";
+
+setAssetBaseUrl("https://pub-0577c2bbe5f6499eb0dd9e44ec5cae8a.r2.dev");
 
 class D1Mock {
   constructor(database) { this.database = database; }

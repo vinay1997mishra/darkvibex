@@ -1,4 +1,4 @@
-// Hidden backend addresses (Saaky-style).
+// Hidden backend addresses ().
 //
 // The backend address never appears as a readable URL anywhere in the
 // app — not even as one encoded string. Each address is stored as
