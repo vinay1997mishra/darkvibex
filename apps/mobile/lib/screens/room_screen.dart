@@ -1,7 +1,5 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,8 +9,6 @@ import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:model_viewer_plus/model_viewer_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart' as gift_video;
 
 import '../utils/public_user_id.dart';
@@ -161,30 +157,6 @@ class _RoomScreenState extends State<RoomScreen>
   H5Page? _overlayGamePage;
   String? roomAvatarKey;
   String? roomAnnouncement;
-  // Lucky Number MULTIPLAYER game state (VybeD design, 2026-12-04).
-  // The current active game (null when none), refreshed from the server.
-  Map<String, dynamic>? luckyGame;
-  // Room BGM broadcast state (VybeD, 2026-12-04): the room's "now
-  // playing" song, shared via the Worker. Songs stay LOCAL on each
-  // phone; only the song info is shared.
-  Map<String, dynamic>? roomBgm;
-
-  Future<void> _refreshRoomBgm() async {
-    final result =
-        await widget.state.backend.getRoomBgm(roomId: widget.room.id);
-    if (!mounted) return;
-    final bgm = result?['bgm'] as Map<String, dynamic>?;
-    if (bgm == null && roomBgm == null) return;
-    setState(() => roomBgm = bgm);
-  }
-  // Room onboarding rewards (Saaky-style, one-time, owner only):
-  // "Change room name once" +10800 coins, "Set room announcements of
-  // >= 20 words" +16200 coins.
-  bool nameRewardClaimed = false;
-  bool announcementRewardClaimed = false;
-  // Launch event preview: a pink "Previewing" tag shows at the room
-  // bottom-right while an event is launched (preview mode).
-  bool eventPreviewing = false;
   String? roomWelcomeImageKey;
   late String roomName;
   late int roomSeatCount;
@@ -201,13 +173,6 @@ class _RoomScreenState extends State<RoomScreen>
   String roomMicMode = 'free';
   bool publicScreenEnabled = true;
   bool chatBanned = false;
-  // Room sound (Saaky Sound): self-mute of the room's voice + music.
-  bool roomSoundMuted = false;
-  bool charmCounterEnabled = false;
-  // 'all' = Unlimited (count every gift), 'coin' = Coin gifts only.
-  String charmCounterScope = 'all';
-  final Map<String, int> charmCountsByUserId = <String, int>{};
-  int _lastCharmToastMs = 0;
   int roomVipOnly = 0;
   final Set<int> lockedSeats = <int>{};
   final Set<int> roomMutedSeats = <int>{};
@@ -227,11 +192,6 @@ class _RoomScreenState extends State<RoomScreen>
   // that effect only for this user; everyone else in the room still sees it.
   bool giftBannerEnabled = true;
   bool gameBannerEnabled = true;
-  // Saaky Block effects (4 toggles): block = only my own effects play.
-  bool blockCarEffects = false;
-  bool blockGiftEffects = false;
-  bool blockGameplayEffects = false;
-  bool blockGifAvatarEffects = false;
   Map<String, dynamic>? activeGiftEffect;
   // Gift split (Vinay, 2026-11-22): one gift sent in a single go to N
   // users shows as ONE gift in the screen centre, then splits into N
@@ -421,7 +381,6 @@ class _RoomScreenState extends State<RoomScreen>
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     roomPollTimer = Timer.periodic(const Duration(seconds: 3), (_) {
       if (appIsActive()) _loadRoomSeparate();
-      if (appIsActive()) unawaited(_refreshRoomBgm());
     });
 
     // Family daily tasks (Mr. Wrong, 2026-11-24): staying in a family
@@ -508,9 +467,6 @@ class _RoomScreenState extends State<RoomScreen>
       membersBySeat
         ..clear()
         ..addAll(next);
-      // Charm counter: a user who left the room loses their count at
-      // once; if they return, they start again from 0.
-      charmCountsByUserId.removeWhere((id, _) => !presentIds.contains(id));
       final own = rows.where((member) => member['user_id']?.toString() == widget.state.userId);
       if (own.isNotEmpty) {
         mySeat = int.tryParse(own.first['seat_index']?.toString() ?? '');
@@ -1077,15 +1033,6 @@ class _RoomScreenState extends State<RoomScreen>
         _giftEventCursorId = eventId;
       }
       if (eventId.isEmpty || !_seenGiftEventIds.add(eventId)) continue;
-      // Charm counter: count every gift once (deduped by event id), even
-      // the local user's own sends (the animation is skipped for those,
-      // but the charm still counts for the receiver).
-      final charmReceiverId = event['receiver_user_id']?.toString() ?? '';
-      final charmCoinCost =
-          int.tryParse(event['coin_cost']?.toString() ?? '') ?? 0;
-      final charmCount =
-          (int.tryParse(event['count']?.toString() ?? '') ?? 1).clamp(1, 7777);
-      _recordCharm(charmReceiverId, charmCoinCost * charmCount);
       // The sender already plays the animation immediately after the
       // successful send response. Do not play the same event twice locally.
       if (event['sender_user_id']?.toString() == widget.state.userId) continue;
@@ -1110,26 +1057,21 @@ class _RoomScreenState extends State<RoomScreen>
         final svgaKey = gift['svga_key']?.toString() ?? '';
         // Dragon gifts skip the full-screen SVGA dialog (Vinay,
         // 2026-11-22): they fly in the screen centre, then to the DP.
-        // Block gift effects ON: NO full-screen video/animation — every
-        // gift shows SIMPLE (mid-screen -> receiver's seat -> banner).
-        if (!blockGiftEffects &&
-            svgaKey.isNotEmpty &&
-            _isBigGift(gift) &&
-            !_isDragonGift(gift)) {
+        if (svgaKey.isNotEmpty && _isBigGift(gift) && !_isDragonGift(gift)) {
           await _playGiftSvga(
             gift,
             receiverId: receiverId,
             svgaKey: svgaKey,
             senderName: senderName,
           );
-        } else if (!blockGiftEffects && videoKey.isNotEmpty) {
+        } else if (videoKey.isNotEmpty) {
           await _playGiftVideo(
             gift,
             receiverId: receiverId,
             videoKey: videoKey,
             senderName: senderName,
           );
-        } else if (!blockGiftEffects && glbKey.isNotEmpty) {
+        } else if (glbKey.isNotEmpty) {
           await _playGiftGlb(gift, receiverId: receiverId, glbKey: glbKey);
         } else {
           _playGiftEffect(
@@ -1629,39 +1571,6 @@ class _RoomScreenState extends State<RoomScreen>
     }
   }
 
-  String _compactCharm(int value) {
-    if (value >= 1000000000) {
-      return '${(value / 1000000000).toStringAsFixed(1)}B';
-    }
-    if (value >= 1000000) {
-      return '${(value / 1000000).toStringAsFixed(1)}M';
-    }
-    if (value >= 1000) {
-      return '${(value / 1000).toStringAsFixed(1)}k';
-    }
-    return value.toString();
-  }
-
-  /// Records charm for a gift receiver while the Charm counter is ON.
-  /// Charm = the gift's coin cost (1 coin = 1 charm). Only counts gifts
-  /// that arrive while the counter is on (live/current-session counter).
-  void _recordCharm(String receiverId, int coinCost, {bool coinGift = true}) {
-    if (!charmCounterEnabled) return;
-    if (charmCounterScope == 'coin' && !coinGift) return;
-    if (coinCost <= 0) return;
-    setState(() {
-      charmCountsByUserId[receiverId] =
-          (charmCountsByUserId[receiverId] ?? 0) + coinCost;
-    });
-    // Status reminder (Saaky shows "Charm counter active" again after a
-    // gift); throttled so it does not spam on every gift.
-    final now = DateTime.now().millisecondsSinceEpoch;
-    if (now - _lastCharmToastMs > 10000) {
-      _lastCharmToastMs = now;
-      _showSaakyToast('Charm counter active');
-    }
-  }
-
   String _compactRoomCoins(int value) {
     if (value >= 1000000000) {
       return '${(value / 1000000000).toStringAsFixed(1)}B';
@@ -1716,400 +1625,6 @@ class _RoomScreenState extends State<RoomScreen>
   // The old bottom sheet is replaced by the page.
   Future<void> _showRoomGiftRanking() async {
     await _openRoomGiftRanking();
-  }
-
-  /// Room Score List (Saaky-style): opens the score list sheet.
-  Future<void> _showRoomScoreList() async {
-    if (!mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => SizedBox(
-        height: MediaQuery.sizeOf(sheetContext).height * .88,
-        child: _RoomScoreListSheet(
-          roomId: widget.room.id,
-          backend: widget.state.backend,
-        ),
-      ),
-    );
-  }
-
-  /// Room information page (Setting -> Room information): cover, ID,
-  /// name, level (tap -> Room Score List), country, announcement, mode,
-  /// topic, theme, private room, Member List (tap -> Membership Center),
-  /// Membership tag, Block list.
-  Future<void> _showRoomInformation() async {
-    if (!mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: TinniPalette.nearBlack,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: SizedBox(
-          height: MediaQuery.sizeOf(sheetContext).height * .85,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-            children: [
-              Row(
-                children: [
-                  IconButton(
-                    onPressed: () => Navigator.pop(sheetContext),
-                    icon: const Icon(Icons.arrow_back_rounded),
-                  ),
-                  const Expanded(
-                    child: Text(
-                      'Room information',
-                      textAlign: TextAlign.center,
-                      style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                  const SizedBox(width: 48),
-                ],
-              ),
-              _roomInfoRow(
-                  'Room cover', roomThemeId, () => _showRoomThemeStore()),
-              _roomInfoRow('Room ID',
-                  formatPublicUserId(widget.room.roomNumber), null),
-              _roomInfoRow('Room name', roomName, () {
-                Navigator.pop(sheetContext);
-                _openRoomSettings();
-              }),
-              _roomInfoRow(
-                'Room level',
-                'Lv${(roomGiftLifetimeTotal ~/ 10000000).clamp(0, 30)}',
-                () {
-                  Navigator.pop(sheetContext);
-                  _showRoomScoreList();
-                },
-              ),
-              _roomInfoRow('Room country', '-', null),
-              _roomInfoRow('Room announcement',
-                  roomAnnouncement ?? 'No announcement', null),
-              _roomInfoRow(
-                  'Room mode',
-                  roomPartyMode == 'Event hosting mode'
-                      ? 'Event Mode'
-                      : 'Friends Party',
-                  () {
-                Navigator.pop(sheetContext);
-                _showChoosePartyMode();
-              }),
-              _roomInfoRow(
-                  'Room topic', roomAnnouncement ?? 'No topic', null),
-              _roomInfoRow('Room theme', roomThemeId, () {
-                Navigator.pop(sheetContext);
-                _showRoomThemeStore();
-              }),
-              SwitchListTile(
-                title: const Text('Private room'),
-                subtitle: Text(roomLocked
-                    ? 'Password ${roomLockCode ?? ''}'
-                    : 'Anyone can enter'),
-                value: roomLocked,
-                onChanged: (value) async {
-                  Navigator.pop(sheetContext);
-                  await _togglePrivateRoom();
-                },
-              ),
-              _roomInfoRow('Member List', '${roomMembers.length} people', () {
-                Navigator.pop(sheetContext);
-                _showMembershipCenter();
-              }),
-              _roomInfoRow('Membership tag', 'Member Group', () {
-                Navigator.pop(sheetContext);
-                _showMembershipTag();
-              }),
-              _roomInfoRow('Block list', 'View blocked users', () {
-                Navigator.pop(sheetContext);
-                _showRoomBlockList();
-              }),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _roomInfoRow(String label, String value, VoidCallback? onTap) {
-    return ListTile(
-      title: Text(label),
-      subtitle: Text(value),
-      trailing: onTap == null
-          ? null
-          : const Icon(Icons.chevron_right_rounded),
-      onTap: onTap,
-    );
-  }
-
-  /// Membership Center (Saaky-style): Member List / Review application
-  /// tabs, search by nickname, join settings (gear), Member Contribution
-  /// List (bar chart).
-  Future<void> _showMembershipCenter() async {
-    if (!mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: TinniPalette.nearBlack,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: DefaultTabController(
-          length: 2,
-          child: SizedBox(
-            height: MediaQuery.sizeOf(sheetContext).height * .88,
-            child: _MembershipCenterSheet(state: this),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Membership tag page: current tag style + name, remaining changes,
-  /// rules (max 15 chars), edit popup.
-  Future<void> _showMembershipTag() async {
-    if (!mounted) return;
-    final prefs = await SharedPreferences.getInstance();
-    var tagName = prefs.getString('dvx.room.tag.name') ?? 'Member Group';
-    var remaining = prefs.getInt('dvx.room.tag.remaining') ?? 1;
-    final newName = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: TinniPalette.nearBlack,
-      showDragHandle: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, refresh) {
-          final controller = TextEditingController(text: tagName);
-          return SafeArea(
-            child: Padding(
-              padding: EdgeInsets.only(
-                left: 16,
-                right: 16,
-                top: 8,
-                bottom:
-                    MediaQuery.viewInsetsOf(sheetContext).bottom + 16,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Membership tag',
-                      style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 12),
-                  const Text('Current tag style:',
-                      style: TextStyle(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                          colors: [Color(0xFFD32F2F), Color(0xFFFFD76A)]),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      tagName,
-                      style: const TextStyle(
-                          color: Colors.white, fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text('Current tag name: $tagName',
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w700)),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.edit_rounded),
-                        onPressed: remaining <= 0
-                            ? null
-                            : () async {
-                                final name = await showDialog<String>(
-                                  context: context,
-                                  builder: (dialogContext) {
-                                    final editController =
-                                        TextEditingController(text: tagName);
-                                    return AlertDialog(
-                                      title: const Text('Tag name'),
-                                      content: TextField(
-                                        controller: editController,
-                                        maxLength: 15,
-                                        decoration: const InputDecoration(
-                                          hintText:
-                                              'Please enter the tag name of the room',
-                                          counterText: '',
-                                        ),
-                                        onChanged: (_) =>
-                                            (dialogContext as Element)
-                                                .markNeedsBuild(),
-                                      ),
-                                      actions: [
-                                        TextButton(
-                                          onPressed: () =>
-                                              Navigator.pop(dialogContext),
-                                          child: const Text('Cancel'),
-                                        ),
-                                        FilledButton(
-                                          onPressed: () => Navigator.pop(
-                                              dialogContext,
-                                              editController.text.trim()),
-                                          child: const Text('Submit'),
-                                        ),
-                                      ],
-                                    );
-                                  },
-                                );
-                                if (name != null && name.isNotEmpty) {
-                                  refresh(() {
-                                    tagName = name;
-                                    remaining -= 1;
-                                  });
-                                  await prefs.setString(
-                                      'dvx.room.tag.name', name);
-                                  await prefs.setInt(
-                                      'dvx.room.tag.remaining', remaining);
-                                }
-                              },
-                      ),
-                    ],
-                  ),
-                  Text('Remaining modifiable times: $remaining',
-                      style: const TextStyle(color: TinniPalette.muted)),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Rules: the tag name is at most 15 characters. The tag shows only in its own room, only after joining.',
-                    style: TextStyle(color: TinniPalette.muted),
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(sheetContext, tagName),
-                    style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(48)),
-                    child: const Text('Done'),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-    if (newName != null && mounted) {
-      await prefs.setString('dvx.room.tag.name', newName);
-    }
-  }
-
-  /// Block list page (Saaky-style): the room's blocked users (room_bans).
-  /// Empty state: "There are no blocked users".
-  Future<void> _showRoomBlockList() async {
-    if (!mounted) return;
-    var blocked = await widget.state.backend.roomBlacklist(
-      roomId: widget.room.id,
-    );
-    if (!mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: TinniPalette.nearBlack,
-      showDragHandle: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, refresh) => SafeArea(
-          child: SizedBox(
-            height: MediaQuery.sizeOf(sheetContext).height * .7,
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    IconButton(
-                      onPressed: () => Navigator.pop(sheetContext),
-                      icon: const Icon(Icons.arrow_back_rounded),
-                    ),
-                    const Expanded(
-                      child: Text(
-                        'Block list',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.w800),
-                      ),
-                    ),
-                    const SizedBox(width: 48),
-                  ],
-                ),
-                Expanded(
-                  child: blocked.isEmpty
-                      ? const Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(24),
-                            child: Text(
-                              'There are no blocked users.\nAfter blocking, the user will be kicked out of the room and prohibited from re-entering the room.',
-                              textAlign: TextAlign.center,
-                              style:
-                                  TextStyle(color: TinniPalette.muted),
-                            ),
-                          ),
-                        )
-                      : ListView.builder(
-                          itemCount: blocked.length,
-                          itemBuilder: (_, i) {
-                            final row = blocked[i];
-                            final name =
-                                row['display_name']?.toString() ?? 'User';
-                            final userId = row['user_id']?.toString() ?? '';
-                            return ListTile(
-                              leading: CircleAvatar(
-                                backgroundImage: row['avatar_key']
-                                            ?.toString()
-                                            .isNotEmpty ==
-                                        true
-                                    ? NetworkImage(
-                                        widget.state.backend.fileUrl(
-                                          row['avatar_key'].toString(),
-                                        ),
-                                        headers: widget.state.backend
-                                            .fileHeaders,
-                                      )
-                                    : null,
-                                child: row['avatar_key']
-                                            ?.toString()
-                                            .isNotEmpty ==
-                                        true
-                                    ? null
-                                    : const Icon(Icons.person_rounded),
-                              ),
-                              title: Text(name),
-                              subtitle: Text(
-                                  row['public_id']?.toString() ?? userId),
-                              trailing: TextButton(
-                                onPressed: () async {
-                                  final ok = await widget.state.backend
-                                      .unblockRoomMember(
-                                    roomId: widget.room.id,
-                                    targetUserId: userId,
-                                  );
-                                  if (ok) {
-                                    blocked = await widget.state.backend
-                                        .roomBlacklist(
-                                      roomId: widget.room.id,
-                                    );
-                                    refresh(() {});
-                                  }
-                                },
-                                child: const Text('Unblock'),
-                              ),
-                            );
-                          },
-                        ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   // Monthly top gifter shown in the header (Vinay, 2026-11-21): the ID
@@ -2283,11 +1798,6 @@ class _RoomScreenState extends State<RoomScreen>
       roomAnnouncement = text.isEmpty ? null : text;
       final welcomeKey = settings['welcome_image_key']?.toString().trim() ?? '';
       roomWelcomeImageKey = welcomeKey.isEmpty ? null : welcomeKey;
-      nameRewardClaimed = settings['name_reward_claimed'] == true ||
-          settings['name_reward_claimed']?.toString() == '1';
-      announcementRewardClaimed =
-          settings['announcement_reward_claimed'] == true ||
-              settings['announcement_reward_claimed']?.toString() == '1';
     });
   }
 
@@ -2317,7 +1827,7 @@ class _RoomScreenState extends State<RoomScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextField(controller: name, maxLength: 20, decoration: const InputDecoration(labelText: 'Room name')),
+                TextField(controller: name, maxLength: 80, decoration: const InputDecoration(labelText: 'Room name')),
                 DropdownButtonFormField<int>(
                   value: seatCount,
                   decoration: const InputDecoration(labelText: 'Seat capacity'),
@@ -2392,7 +1902,7 @@ class _RoomScreenState extends State<RoomScreen>
                 const SizedBox(height: 8),
                 TextField(
                   controller: announcement,
-                  maxLength: 200,
+                  maxLength: 500,
                   maxLines: 3,
                   decoration: const InputDecoration(labelText: 'Room owner greeting', hintText: 'Your welcome message; official terms cannot be edited'),
                 ),
@@ -2503,13 +2013,6 @@ class _RoomScreenState extends State<RoomScreen>
             ),
           ),
           actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-                _showRoomInformation();
-              },
-              child: const Text('Room information'),
-            ),
             TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
             FilledButton(
               onPressed: () {
@@ -2586,45 +2089,6 @@ class _RoomScreenState extends State<RoomScreen>
       final text = result['announcement'] as String;
       roomAnnouncement = text.isEmpty ? null : text;
     });
-    // Saaky-style toast after a room edit saves.
-    _showSaakyToast('Edited successfully');
-    // Room onboarding rewards (one-time, owner only): "Change room name
-    // once" +10800 coins, "Set room announcements of >= 20 words"
-    // +16200 coins.
-    if (isRoomHost) {
-      if (!nameRewardClaimed) {
-        final claimed = await widget.state.backend.claimRoomReward(
-          roomId: widget.room.id,
-          type: 'room_name',
-        );
-        if (claimed?['ok'] == true && mounted) {
-          setState(() => nameRewardClaimed = true);
-          unawaited(widget.state.refreshWallet());
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('+10800 coins — room name set!')),
-          );
-        }
-      }
-      final words = (result['announcement'] as String)
-          .trim()
-          .split(RegExp(r'\s+'))
-          .where((w) => w.isNotEmpty)
-          .length;
-      if (!announcementRewardClaimed && words >= 20) {
-        final claimed = await widget.state.backend.claimRoomReward(
-          roomId: widget.room.id,
-          type: 'announcement',
-        );
-        if (claimed?['ok'] == true && mounted) {
-          setState(() => announcementRewardClaimed = true);
-          unawaited(widget.state.refreshWallet());
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-                content: Text('+16200 coins — announcement set!')),
-          );
-        }
-      }
-    }
     await widget.state.refreshRooms();
   }
 
@@ -2905,15 +2369,11 @@ class _RoomScreenState extends State<RoomScreen>
       final svgaKey = gift['svga_key']?.toString() ?? '';
       // Dragon gifts skip the full-screen SVGA dialog (Vinay,
       // 2026-11-22): they fly in the screen centre, then to the DP.
-      // Block gift effects ON: every gift shows SIMPLE, no full-screen.
-      if (!blockGiftEffects &&
-          svgaKey.isNotEmpty &&
-          _isBigGift(gift) &&
-          !_isDragonGift(gift)) {
+      if (svgaKey.isNotEmpty && _isBigGift(gift) && !_isDragonGift(gift)) {
         await _playGiftSvga(gift, receiverId: receiverId, svgaKey: svgaKey, senderName: senderName);
-      } else if (!blockGiftEffects && videoKey.isNotEmpty) {
+      } else if (videoKey.isNotEmpty) {
         await _playGiftVideo(gift, receiverId: receiverId, videoKey: videoKey, senderName: senderName);
-      } else if (!blockGiftEffects && glbKey.isNotEmpty) {
+      } else if (glbKey.isNotEmpty) {
         await _playGiftGlb(gift, receiverId: receiverId, glbKey: glbKey);
       } else {
         _playGiftEffect(gift, receiverId: receiverId, senderId: senderIdentity);
@@ -5210,221 +4670,50 @@ class _RoomScreenState extends State<RoomScreen>
   }
 
   Future<void> _reportRoom() async {
-    // Saaky-style Report page: 7 feedback types, Other -> reason field,
-    // pic upload (pic only, max 8, mandatory as proof for Other).
-    const types = [
-      'Child Safety',
-      'Pornographic violence',
-      'False advertising',
-      'Politically sensitive',
-      'Infringement',
-      'Personal attack',
-      'Other',
-    ];
-    var selected = '';
-    final reasonController = TextEditingController();
-    final pickedPics = <XFile>[];
-    final submitted = await showModalBottomSheet<bool>(
+    const reasons = ['Harassment', 'Inappropriate content', 'Spam or scam', 'Safety concern', 'Other'];
+    var reason = reasons.first;
+    final details = TextEditingController();
+    final report = await showDialog<(String, String)>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: TinniPalette.nearBlack,
-      showDragHandle: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, refresh) => SafeArea(
-          child: Padding(
-            padding: EdgeInsets.only(
-              left: 16,
-              right: 16,
-              top: 8,
-              bottom: MediaQuery.viewInsetsOf(sheetContext).bottom + 16,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      IconButton(
-                        onPressed: () => Navigator.pop(sheetContext, false),
-                        icon: const Icon(Icons.arrow_back_rounded),
-                      ),
-                      const Expanded(
-                        child: Text(
-                          'Report',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                              fontSize: 18, fontWeight: FontWeight.w800),
-                        ),
-                      ),
-                      const SizedBox(width: 48),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'select feedback type',
-                    style: TextStyle(
-                        fontSize: 15, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 8),
-                  for (final type in types)
-                    RadioListTile<String>(
-                      title: Text(type),
-                      value: type,
-                      groupValue: selected.isEmpty ? null : selected,
-                      onChanged: (value) {
-                        if (value == null) return;
-                        refresh(() => selected = value);
-                      },
-                    ),
-                  if (selected == 'Other') ...[
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: reasonController,
-                      maxLength: 500,
-                      maxLines: 3,
-                      decoration: const InputDecoration(
-                        labelText: 'Write the reason',
-                        hintText: 'Describe what happened',
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      const Text('Upload pictures (proof)',
-                          style: TextStyle(fontWeight: FontWeight.w700)),
-                      const Spacer(),
-                      Text('${pickedPics.length}/8',
-                          style:
-                              const TextStyle(color: TinniPalette.muted)),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (var i = 0; i < pickedPics.length; i++)
-                        Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: Image.file(
-                                File(pickedPics[i].path),
-                                width: 72,
-                                height: 72,
-                                fit: BoxFit.cover,
-                              ),
-                            ),
-                            Positioned(
-                              right: -6,
-                              top: -6,
-                              child: InkWell(
-                                onTap: () {
-                                  refresh(() => pickedPics.removeAt(i));
-                                },
-                                child: Container(
-                                  decoration: const BoxDecoration(
-                                    color: Colors.black87,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  padding: const EdgeInsets.all(2),
-                                  child: const Icon(Icons.close_rounded,
-                                      size: 16, color: Colors.white),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      if (pickedPics.length < 8)
-                        InkWell(
-                          onTap: () async {
-                            final picker = ImagePicker();
-                            final files = await picker.pickMultiImage();
-                            if (files.isEmpty) return;
-                            refresh(() {
-                              for (final file in files) {
-                                if (pickedPics.length < 8) {
-                                  pickedPics.add(file);
-                                }
-                              }
-                            });
-                          },
-                          borderRadius: BorderRadius.circular(8),
-                          child: Container(
-                            width: 72,
-                            height: 72,
-                            decoration: BoxDecoration(
-                              color: TinniPalette.panel2,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Icon(Icons.add_a_photo_rounded,
-                                color: Colors.white),
-                          ),
-                        ),
-                    ],
-                  ),
-                  if (selected == 'Other')
-                    const Padding(
-                      padding: EdgeInsets.only(top: 8),
-                      child: Text(
-                        'A picture is required as proof for Other.',
-                        style: TextStyle(
-                            color: Colors.orange, fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: selected.isEmpty ||
-                            (selected == 'Other' && pickedPics.isEmpty)
-                        ? null
-                        : () => Navigator.pop(sheetContext, true),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(50),
-                      backgroundColor: const Color(0xFF7B61FF),
-                      disabledBackgroundColor: Colors.grey.shade700,
-                    ),
-                    child: const Text('Submit'),
-                  ),
-                ],
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Report this room'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                value: reason,
+                items: reasons.map((item) => DropdownMenuItem(value: item, child: Text(item))).toList(),
+                onChanged: (value) { if (value != null) setDialogState(() => reason = value); },
+                decoration: const InputDecoration(labelText: 'Reason'),
               ),
-            ),
+              TextField(
+                controller: details,
+                maxLength: 500,
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: 'Details (optional)'),
+              ),
+            ],
           ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, (reason, details.text.trim())), child: const Text('Submit')),
+          ],
         ),
       ),
     );
-    final reasonText = reasonController.text.trim();
-    reasonController.dispose();
-    if (submitted != true || !mounted) return;
-    // Upload pics as evidence, then submit the report.
-    final picKeys = <String>[];
-    for (var i = 0; i < pickedPics.length; i++) {
-      final bytes = await pickedPics[i].readAsBytes();
-      final key =
-          'reports/${widget.room.id}/${widget.state.userId}/${DateTime.now().millisecondsSinceEpoch}_$i.jpg';
-      final uploaded = await widget.state.backend.uploadImage(
-        key: key,
-        bytes: bytes,
-        contentType: 'image/jpeg',
-      );
-      if (uploaded != null) picKeys.add(key);
-    }
-    final details = [
-      if (selected == 'Other' && reasonText.isNotEmpty) reasonText,
-      if (picKeys.isNotEmpty) 'Evidence: ${picKeys.join(', ')}',
-    ].join('\n');
+    final detailText = details.text.trim();
+    details.dispose();
+    if (report == null || !mounted) return;
     final ok = await widget.state.backend.reportRoom(
       roomId: widget.room.id,
       userId: widget.state.userId,
-      reason: selected,
-      details: details,
+      reason: report.$1,
+      details: report.$2.isEmpty ? detailText : report.$2,
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-          content: Text(ok ? 'Room report submitted' : 'Could not submit report')),
+      SnackBar(content: Text(ok ? 'Room report submitted' : 'Could not submit report')),
     );
   }
 
@@ -6378,121 +5667,6 @@ class _RoomScreenState extends State<RoomScreen>
     }
   }
 
-  /// Room share sheet (Saaky-style): "Invite your friends to play
-  /// together" — copy link, WhatsApp, Facebook, Messenger, system share.
-  /// (VybeD targets only; no SaakyFriends.)
-  Future<void> _showRoomShareSheet() async {
-    if (!mounted) return;
-    final roomId = formatPublicUserId(widget.room.roomNumber);
-    final text =
-        'Join my room "$roomName" on VybeD! Room ID: $roomId';
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: TinniPalette.nearBlack,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Invite your friends to play together',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _shareTarget(
-                    label: 'Copy link',
-                    icon: Icons.link_rounded,
-                    onTap: () async {
-                      await Clipboard.setData(ClipboardData(text: text));
-                      if (mounted) {
-                        Navigator.pop(sheetContext);
-                        _shareRoomId();
-                      }
-                    },
-                  ),
-                  _shareTarget(
-                    label: 'WhatsApp',
-                    icon: Icons.chat_rounded,
-                    onTap: () async {
-                      final uri = Uri.parse(
-                          'https://wa.me/?text=${Uri.encodeComponent(text)}');
-                      await launchUrl(uri,
-                          mode: LaunchMode.externalApplication);
-                    },
-                  ),
-                  _shareTarget(
-                    label: 'Facebook',
-                    icon: Icons.facebook_rounded,
-                    onTap: () async {
-                      final uri = Uri.parse(
-                          'https://www.facebook.com/sharer/sharer.php?u=${Uri.encodeComponent(text)}');
-                      await launchUrl(uri,
-                          mode: LaunchMode.externalApplication);
-                    },
-                  ),
-                  _shareTarget(
-                    label: 'Messenger',
-                    icon: Icons.message_rounded,
-                    onTap: () async {
-                      final uri = Uri.parse(
-                          'https://www.facebook.com/dialog/send?link=${Uri.encodeComponent(text)}');
-                      await launchUrl(uri,
-                          mode: LaunchMode.externalApplication);
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: () async {
-                  Navigator.pop(sheetContext);
-                  await SharePlus.instance
-                      .share(ShareParams(text: text));
-                },
-                icon: const Icon(Icons.share_rounded),
-                label: const Text('Share'),
-                style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48)),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _shareTarget({
-    required String label,
-    required IconData icon,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircleAvatar(
-              radius: 24,
-              backgroundColor: TinniPalette.panel2,
-              child: Icon(icon, color: TinniPalette.brightGold),
-            ),
-            const SizedBox(height: 6),
-            Text(label, style: const TextStyle(fontSize: 12)),
-          ],
-        ),
-      ),
-    );
-  }
-
   Future<void> _shareRoomId() async {
     await Clipboard.setData(ClipboardData(text: formatPublicUserId(widget.room.roomNumber)));
     final result = widget.state.backendConnected
@@ -6516,31 +5690,10 @@ class _RoomScreenState extends State<RoomScreen>
     'rose' => const Color(0xA632192B),
     'forest' => const Color(0xA614281F),
     'gold' => const Color(0xA6171006),
-    'halloween' => const Color(0xA60B3D3A),
-    'star-girl' => const Color(0xA61B1040),
-    'knight-errant' => const Color(0xA63B1F5E),
-    'voyage' => const Color(0xA60A1E3C),
-    'throne' => const Color(0xA62A1A05),
-    'mystic-camel' => const Color(0xA64A2C0A),
-    'giftbox' => const Color(0xA65E1040),
-    'heartbeat' => const Color(0xA67A1030),
-    'blossom' => const Color(0xA68E4A7A),
-    'misty' => const Color(0xA60B4A3A),
-    'oriental' => const Color(0xA66B0F0F),
-    'sapphire' => const Color(0xA60F2A6B),
     _ => Colors.transparent,
   };
 
-  /// Applies a room theme by id (used by the Room theme store).
-  Future<bool> applyRoomTheme(String themeId) async {
-    return _saveRoomConfiguration(themeId: themeId);
-  }
-
   Future<void> _showRoomMusic() async {
-    // Saaky BGM: playlist page. Tap a song to play it (green equalizer =
-    // playing). "add music" opens the local music page. Server broadcast
-    // (room-wide BGM) is NOT built yet — it connects when the Oracle
-    // server arrives; for now music plays on this device only.
     if (mySeat == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Take a seat to control room music')));
       return;
@@ -6550,41 +5703,76 @@ class _RoomScreenState extends State<RoomScreen>
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: TinniPalette.nearBlack,
       showDragHandle: true,
       builder: (sheetContext) => StatefulBuilder(
         builder: (sheetContext, refresh) => SafeArea(
           child: SizedBox(
-            height: MediaQuery.sizeOf(sheetContext).height * .88,
-            child: _BgmPlaylistPage(
-              state: this,
-              onRefresh: () => refresh(() {}),
-              onAddMusic: () async {
-                await _showLocalMusicPage();
-                refresh(() {});
-              },
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _showLocalMusicPage() async {
-    await roomMusic.loadLocalSongs();
-    if (!mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: TinniPalette.nearBlack,
-      showDragHandle: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, refresh) => SafeArea(
-          child: SizedBox(
-            height: MediaQuery.sizeOf(sheetContext).height * .88,
-            child: _BgmLocalMusicPage(
-              state: this,
-              onRefresh: () => refresh(() {}),
+            height: MediaQuery.sizeOf(sheetContext).height * .72,
+            child: Column(
+              children: [
+                const ListTile(
+                  title: Text('Phone music / KTV', style: TextStyle(fontWeight: FontWeight.w800)),
+                  subtitle: Text('Audio plays on this device only. Add local audio files to your queue.'),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.library_music_rounded),
+                  title: Text(roomMusic.current?.song.title ?? 'Nothing playing'),
+                  subtitle: Text('Queue: ${roomMusic.queue.length} • Library: ${roomMusic.localSongCount}/${KtvService.maxLocalSongs}'),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(tooltip: 'Previous', onPressed: roomMusic.canPlayPrevious ? () async { await roomMusic.playPrevious(); refresh(() {}); } : null, icon: const Icon(Icons.skip_previous_rounded)),
+                      IconButton(tooltip: roomMusic.isPlaying ? 'Pause' : 'Play', onPressed: roomMusic.current == null ? null : () async { await roomMusic.togglePlayPause(); refresh(() {}); }, icon: Icon(roomMusic.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded)),
+                      IconButton(tooltip: 'Next', onPressed: roomMusic.canPlayNext ? () async { await roomMusic.playNext(); refresh(() {}); } : null, icon: const Icon(Icons.skip_next_rounded)),
+                      IconButton(tooltip: roomMusic.outputMuted ? 'Unmute music' : 'Mute music', onPressed: () async { await roomMusic.setOutputMuted(!roomMusic.outputMuted); refresh(() {}); }, icon: Icon(roomMusic.outputMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded)),
+                    ],
+                  ),
+                ),
+                if (roomMusic.playbackError != null)
+                  Padding(padding: const EdgeInsets.all(8), child: Text('Playback error: ${roomMusic.playbackError}', style: const TextStyle(color: Colors.redAccent))),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    children: [
+                      Expanded(child: OutlinedButton.icon(
+                        onPressed: roomMusic.canAddLocalSong ? () async {
+                          final files = await FilePicker.pickFiles(type: FileType.audio);
+                          if (files.isEmpty) return;
+                          for (final file in files) {
+                            final path = file.path;
+                            if (path == null) continue;
+                            try { await roomMusic.importLocalSong(fileName: file.name, sourcePath: path); }
+                            catch (error) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString()))); }
+                          }
+                          refresh(() {});
+                        } : null,
+                        icon: const Icon(Icons.add_rounded), label: const Text('Add phone audio'),
+                      )),
+                      const SizedBox(width: 8),
+                      IconButton(tooltip: 'Stop and clear queue', onPressed: () async { await roomMusic.stopRoomPlayback(); refresh(() {}); }, icon: const Icon(Icons.stop_rounded)),
+                    ],
+                  ),
+                ),
+                const Divider(),
+                Expanded(child: ListView.builder(
+                  itemCount: roomMusic.library.where((song) => song.local).length,
+                  itemBuilder: (context, index) {
+                    final songs = roomMusic.library.where((song) => song.local).toList(growable: false);
+                    final song = songs[index];
+                    return ListTile(
+                      leading: const Icon(Icons.music_note_rounded),
+                      title: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: Text(song.singer),
+                      trailing: IconButton(
+                        tooltip: 'Queue song',
+                        icon: const Icon(Icons.queue_music_rounded),
+                        onPressed: () { roomMusic.addToQueue(song, widget.state.userId); refresh(() {}); },
+                      ),
+                      onTap: () async { roomMusic.addToQueue(song, widget.state.userId); await roomMusic.playNext(); refresh(() {}); },
+                    );
+                  },
+                )),
+              ],
             ),
           ),
         ),
@@ -6752,107 +5940,104 @@ class _RoomScreenState extends State<RoomScreen>
     );
   }
 
-  // Lucky Number MULTIPLAYER game (VybeD design, 2026-12-04).
-  // Only the room owner/admin can start a game. Settings: Price
-  // (Free/10k/2lc/3lc/5lc) + Range (1-9/10-99/100-999) + Participate
-  // AUTO 10. Join: floating semi-transparent panel in the middle of
-  // the room with 10 small seats; tap a seat -> Join/Cancel; Join ->
-  // DP shows on that seat. 60s to join; <2 join = auto-cancel.
-  // Start: creator taps START (gray until 2 join, green when 2+
-  // join; Cancel left, Start right). Coins cut IMMEDIATELY after
-  // game starts (wallet re-checked first; anyone who spent their
-  // coins after joining is auto-removed, "removed" in front of
-  // their name). Draw: 120s from game start; highest number wins;
-  // tie = tied re-draw (120s again, "same number try again" in the
-  // panel + chat); winner gets pot minus 10% tax (5% room owner +
-  // 5% company).
   Future<void> _showLuckyNumber() async {
     if (!widget.state.backendConnected) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Connect to the room server to play Lucky Number.'),
+          content: Text('Connect to the room server to draw a Lucky Number.'),
         ),
       );
       return;
     }
-    // If a game is already active, open its panel. Otherwise the
-    // creator (owner/admin) gets the settings sheet; everyone else
-    // sees the join panel once a game exists.
-    final current = await widget.state.backend.getLuckyGame(roomId: widget.room.id);
-    if (!mounted) return;
-    final game = current?['game'] as Map<String, dynamic>?;
-    if (game != null) {
-      _openLuckyGamePanel();
-      return;
-    }
-    if (isRoomHost || isRoomAdmin) {
-      await _showLuckyNumberSettings();
-      return;
-    }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('No Lucky Number game right now.')),
+    final result = await widget.state.backend.drawRoomLuckyNumber(
+      roomId: widget.room.id,
     );
-  }
-
-  void _openLuckyGamePanel() {
     if (!mounted) return;
-    showDialog<void>(
+    final rawEvent = result?['event'];
+    if (result?['ok'] != true || rawEvent is! Map) {
+      final reason = result?['error']?.toString().replaceAll('_', ' ') ??
+          'Lucky Number could not be drawn.';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(reason)),
+      );
+      return;
+    }
+    final event = Map<String, dynamic>.from(rawEvent);
+    final number = int.tryParse(event['number']?.toString() ?? '') ?? 0;
+    final displayName = event['display_name']?.toString().trim();
+    final rawEvents = result?['events'];
+    final recent = rawEvents is List
+        ? rawEvents
+            .whereType<Map>()
+            .map((row) => Map<String, dynamic>.from(row))
+            .take(10)
+            .toList(growable: false)
+        : const <Map<String, dynamic>>[];
+
+    await showDialog<void>(
       context: context,
-      barrierDismissible: true,
-      barrierColor: Colors.black.withValues(alpha: .35),
-      builder: (dialogContext) => Dialog(
-        backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 20),
-        child: _LuckyGamePanel(state: this),
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Lucky Number'),
+        content: SizedBox(
+          width: 360,
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              Text(
+                '${displayName == null || displayName.isEmpty ? 'You' : displayName} drew $number.',
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'This result is generated and stored by the room server.',
+              ),
+              if (recent.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                const Text(
+                  'Recent room draws',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 6),
+                for (final row in recent)
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.confirmation_number_rounded),
+                    title: Text(
+                      row['display_name']?.toString().trim().isNotEmpty == true
+                          ? row['display_name'].toString()
+                          : 'User',
+                    ),
+                    trailing: Text(
+                      row['number']?.toString() ?? '-',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Close'),
+          ),
+        ],
       ),
     );
   }
 
-  Future<void> _refreshLuckyGame() async {
-    final current = await widget.state.backend.getLuckyGame(roomId: widget.room.id);
-    if (!mounted) return;
-    final game = current?['game'] as Map<String, dynamic>?;
-    setState(() => luckyGame = game);
-    if (game != null && game['status'] == 'finished') {
-      final winnerId = game['winner_user_id']?.toString();
-      if (winnerId != null && winnerId.isNotEmpty) {
-        final winner = (game['players'] as List?)?.firstWhere(
-          (p) => p is Map && p['user_id']?.toString() == winnerId,
-          orElse: () => null,
-        );
-        final name = winner is Map ? (winner['display_name']?.toString() ?? 'Someone') : 'Someone';
-        final pot = int.tryParse(game['pot']?.toString() ?? '') ?? 0;
-        if (pot > 0) {
-          setState(() => chat.add(<String, dynamic>{
-                'user_id': winnerId,
-                'display_name': name,
-                'text': 'Lucky number winner: $name',
-                'is_lucky_number': true,
-                'lucky_number': 0,
-                'avatar_key': winner is Map ? (winner['avatar_key']?.toString() ?? '') : '',
-                'active_vip_level': 0,
-              }));
-          _scrollChatToLatest();
-        }
-      }
-      unawaited(widget.state.refreshWallet());
-    }
-  }
-
   Future<void> _toggleRoomSound() async {
-    // Saaky Sound: turns OFF the room's voice for THIS user only (self-mute
-    // of room audio + room music on this device).
-    final nextMuted = !roomSoundMuted;
-    try {
-      await rtc?.setRemoteAudioEnabled(!nextMuted);
-    } catch (_) {}
-    await roomMusic.setOutputMuted(nextMuted);
+    await roomMusic.setOutputMuted(!roomMusic.outputMuted);
     if (!mounted) return;
-    setState(() => roomSoundMuted = nextMuted);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('dvx.room.sound.muted', nextMuted);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(nextMuted ? 'Room sound off' : 'Room sound on'),
+      content: Text(roomMusic.outputMuted ? 'Room music muted on this device' : 'Room music sound enabled on this device'),
     ));
   }
 
@@ -7371,60 +6556,53 @@ class _RoomScreenState extends State<RoomScreen>
       return;
     }
 
-    // Saaky-style action sheet: shows the option that is NOT active now.
-    final action = await showModalBottomSheet<String>(
+    var enabled = publicScreenEnabled;
+    await showDialog<void>(
       context: context,
-      backgroundColor: Colors.black,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: Text(
-                'Public Screen',
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800),
-              ),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, refresh) => AlertDialog(
+          title: const Text('Public Screen'),
+          content: SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Everyone can type'),
+            subtitle: Text(
+              enabled
+                  ? 'Room members can use public chat.'
+                  : 'Only room owner/admin can type.',
             ),
-            ListTile(
-              title: Text(
-                publicScreenEnabled
-                    ? 'Room owner and admin comment only'
-                    : 'Free comments on public screen',
-                style: const TextStyle(color: Colors.white),
-              ),
-              onTap: () => Navigator.pop(
-                  sheetContext, publicScreenEnabled ? 'admin' : 'free'),
+            value: enabled,
+            onChanged: (value) async {
+              final result = await widget.state.backend.setRoomControl(
+                roomId: widget.room.id,
+                userId: widget.state.userId,
+                action: 'public_screen',
+                enabled: value,
+              );
+              if (result?['ok'] == true) {
+                enabled = value;
+                if (mounted) {
+                  setState(() => publicScreenEnabled = value);
+                }
+                refresh(() {});
+              }
+            },
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                _showRoomRules();
+              },
+              child: const Text('Terms & rules'),
             ),
-            ListTile(
-              title: const Text('Clear comments',
-                  style: TextStyle(color: Colors.white)),
-              onTap: () => Navigator.pop(sheetContext, 'clear'),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Close'),
             ),
-            const SizedBox(height: 8),
           ],
         ),
       ),
     );
-    if (action == null || !mounted) return;
-    if (action == 'clear') {
-      await _clearRoomChat();
-      return;
-    }
-    final enabled = action == 'free';
-    final result = await widget.state.backend.setRoomControl(
-      roomId: widget.room.id,
-      userId: widget.state.userId,
-      action: 'public_screen',
-      enabled: enabled,
-    );
-    if (result?['ok'] == true && mounted) {
-      setState(() => publicScreenEnabled = enabled);
-    }
     await _loadRoomControls();
   }
 
@@ -7445,12 +6623,6 @@ class _RoomScreenState extends State<RoomScreen>
           prefs.getBool('dvx.room.effects.gift_banner') ?? true;
       gameBannerEnabled =
           prefs.getBool('dvx.room.effects.game_banner') ?? true;
-      blockCarEffects = prefs.getBool('dvx.room.block.car') ?? false;
-      blockGiftEffects = prefs.getBool('dvx.room.block.gift') ?? false;
-      blockGameplayEffects =
-          prefs.getBool('dvx.room.block.gameplay') ?? false;
-      blockGifAvatarEffects =
-          prefs.getBool('dvx.room.block.gif_avatar') ?? false;
     });
   }
 
@@ -7479,7 +6651,7 @@ class _RoomScreenState extends State<RoomScreen>
                     boxSize: 42,
                   ),
                   title: Text(
-                    'Block effects',
+                    'Effects',
                     style: TextStyle(
                       color: TinniPalette.gold,
                       fontSize: 20,
@@ -7489,74 +6661,6 @@ class _RoomScreenState extends State<RoomScreen>
                   subtitle: Text(
                     'Choose exactly which room effects you want to see or hear.',
                   ),
-                ),
-                SwitchListTile(
-                  title: const Text("Block car's effects"),
-                  subtitle: const Text(
-                      "After turning on, only your own car's effects will be played, others will not."),
-                  value: blockCarEffects,
-                  onChanged: (value) {
-                    setState(() => blockCarEffects = value);
-                    refresh(() {});
-                    unawaited(
-                      _setRoomEffectPreference('dvx.room.block.car', value),
-                    );
-                  },
-                ),
-                SwitchListTile(
-                  title: const Text("Block gift's effects"),
-                  subtitle: const Text(
-                      "After turned on, only effects of the gifts you sent will be played, others' will not."),
-                  value: blockGiftEffects,
-                  onChanged: (value) {
-                    setState(() => blockGiftEffects = value);
-                    refresh(() {});
-                    unawaited(
-                      _setRoomEffectPreference('dvx.room.block.gift', value),
-                    );
-                  },
-                ),
-                SwitchListTile(
-                  title: const Text('Block room gameplay effects'),
-                  subtitle: Text.rich(
-                    TextSpan(
-                      children: [
-                        const TextSpan(
-                            text:
-                                'After turning it on, gameplay effects such as rockets and lucky bags will not be played. '),
-                        TextSpan(
-                          text:
-                              'This may result in the inability to participate in certain gameplays. Please choose carefully.',
-                          style: TextStyle(
-                              color: Colors.orange.shade300,
-                              fontWeight: FontWeight.w700),
-                        ),
-                      ],
-                    ),
-                  ),
-                  value: blockGameplayEffects,
-                  onChanged: (value) {
-                    setState(() => blockGameplayEffects = value);
-                    refresh(() {});
-                    unawaited(
-                      _setRoomEffectPreference(
-                          'dvx.room.block.gameplay', value),
-                    );
-                  },
-                ),
-                SwitchListTile(
-                  title: const Text('Block GIF avatar effects'),
-                  subtitle: const Text(
-                      'After it is turned on, the GIF avatar will no longer be displayed. Only the first image of the GIF will be displayed.'),
-                  value: blockGifAvatarEffects,
-                  onChanged: (value) {
-                    setState(() => blockGifAvatarEffects = value);
-                    refresh(() {});
-                    unawaited(
-                      _setRoomEffectPreference(
-                          'dvx.room.block.gif_avatar', value),
-                    );
-                  },
                 ),
                 SwitchListTile(
                   title: const Text('All Visual Effects'),
@@ -8521,205 +7625,6 @@ class _RoomScreenState extends State<RoomScreen>
     );
   }
 
-  Future<void> _showChoosePartyMode() async {
-    // Saaky "Choose party mode" sheet: Making friends / Event hosting mode
-    // + number of mics (VybeD keeps 1-by-1 seat counts 8-42).
-    if (!isRoomAdmin) return;
-    var mode = roomPartyMode;
-    var seats = roomSeatCount;
-    final confirmed = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: TinniPalette.nearBlack,
-      showDragHandle: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, refresh) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Choose party mode',
-                      style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _partyModeCard(
-                          label: 'Making friends',
-                          icon: Icons.face_rounded,
-                          selected: mode == 'Friends-making Party',
-                          onTap: () =>
-                              refresh(() => mode = 'Friends-making Party'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _partyModeCard(
-                          label: 'Event hosting mode',
-                          icon: Icons.chair_rounded,
-                          selected: mode == 'Event hosting mode',
-                          onTap: () =>
-                              refresh(() => mode = 'Event hosting mode'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  const Text('Number of mics',
-                      style:
-                          TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                  const Text(
-                    'Switching the number of mics, the position of the user may change.',
-                    style: TextStyle(color: TinniPalette.muted),
-                  ),
-                  const SizedBox(height: 10),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: TinniPalette.panel2,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (var i = 0; i < seats; i++)
-                          Container(
-                            width: 18,
-                            height: 18,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                  color: TinniPalette.gold, width: 1.5),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    height: 44,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: 35,
-                      separatorBuilder: (_, __) => const SizedBox(width: 8),
-                      itemBuilder: (_, i) {
-                        final count = 8 + i;
-                        final selected = count == seats;
-                        return InkWell(
-                          onTap: () => refresh(() => seats = count),
-                          borderRadius: BorderRadius.circular(20),
-                          child: Container(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 16),
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: selected
-                                  ? const Color(0xFF7B61FF)
-                                  : TinniPalette.panel2,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              '$count',
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w800),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(sheetContext, true),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(50),
-                      backgroundColor: const Color(0xFF7B61FF),
-                    ),
-                    child: const Text('Confirm'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    if (mode != roomPartyMode) {
-      final modeName = mode == 'Event hosting mode'
-          ? 'event hosting mode'
-          : 'making friends mode';
-      final go = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Switch party mode?'),
-          content: Text(
-              'Do you want to switch to the $modeName? The data in the current party gameplay will be cleared.'),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Cancel')),
-            FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('Confirm')),
-          ],
-        ),
-      );
-      if (go != true || !mounted) return;
-    }
-    await _saveRoomConfiguration(partyMode: mode, seatCount: seats);
-  }
-
-  Widget _partyModeCard({
-    required String label,
-    required IconData icon,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-        decoration: BoxDecoration(
-          color: TinniPalette.panel2,
-          borderRadius: BorderRadius.circular(14),
-          border: selected
-              ? Border.all(color: const Color(0xFF7B61FF), width: 2)
-              : null,
-        ),
-        child: Stack(
-          children: [
-            Column(
-              children: [
-                Icon(icon, color: Colors.white, size: 36),
-                const SizedBox(height: 8),
-                Text(label,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                        color: Colors.white, fontWeight: FontWeight.w700)),
-              ],
-            ),
-            if (selected)
-              const Positioned(
-                right: 0,
-                top: 0,
-                child: Icon(Icons.check_circle_rounded,
-                    color: Color(0xFF7B61FF), size: 22),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Future<void> _showRoomTypePanel() async {
     if (!isRoomAdmin) return;
     await showModalBottomSheet<void>(
@@ -8996,693 +7901,119 @@ class _RoomScreenState extends State<RoomScreen>
   }
 
   Future<void> _showRoomTools() async {
-    // Saaky-style Basic tools panel: 5-column grid, semi-transparent.
-    final onSeat = mySeat != null;
-    final privateSubtext =
-        roomLocked && roomLockCode != null ? 'Password $roomLockCode' : null;
-    final publicLabel =
-        publicScreenEnabled ? 'Public Screen' : 'Administrators only';
-    final List<_BasicTool> saakyItems;
-    if (onSeat) {
-      saakyItems = [
-        _BasicTool(
-            label: 'Sound',
-            icon: roomSoundMuted
-                ? Icons.volume_off_rounded
-                : Icons.volume_up_rounded,
-            onTap: _toggleRoomSound),
-        _BasicTool(
-            label: 'BGM',
-            icon: Icons.music_note_rounded,
-            onTap: _showRoomMusic),
-        _BasicTool(
-            label: 'Room mode',
-            icon: Icons.tune_rounded,
-            onTap: _showChoosePartyMode),
-        _BasicTool(
-            label: 'Block effects',
-            icon: Icons.shield_rounded,
-            onTap: _showRoomEffects),
-        _BasicTool(
-            label: 'Room theme',
-            icon: Icons.image_rounded,
-            onTap: _showRoomThemeStore),
-        _BasicTool(
-            label: 'Seat',
-            icon: Icons.event_seat_rounded,
-            onTap: _showBasicToolsSeat),
-        _BasicTool(
-            label: 'Private room',
-            icon: Icons.home_rounded,
-            subtext: privateSubtext,
-            onTap: _togglePrivateRoom),
-        _BasicTool(
-            label: 'Counter',
-            icon: Icons.calculate_rounded,
-            badge: 'All',
-            subtext: 'Click Settings',
-            onTap: _toggleCharmCounter,
-            onSettingsTap: _showCounterSettings),
-        _BasicTool(
-            label: publicLabel,
-            icon: Icons.assignment_rounded,
-            onTap: _showPublicScreen),
-        _BasicTool(
-            label: 'Setting',
-            icon: Icons.settings_rounded,
-            onTap: _openRoomSettings),
-        _BasicTool(
-            label: 'Report',
-            icon: Icons.warning_rounded,
-            onTap: _reportRoom),
-        _BasicTool(
-            label: 'Launch event',
-            icon: Icons.flag_rounded,
-            onTap: _showLaunchEvent),
-        _BasicTool(
-            label: 'Lucky number',
-            textIcon: '777',
-            badge: 'Free',
-            subtext: 'Click Settings',
-            onTap: _showLuckyNumber,
-            onSettingsTap: _showLuckyNumberSettings),
-        _BasicTool(
-            label: 'Lucky Number Game',
-            icon: Icons.casino_rounded,
-            onTap: _showLuckyNumber),
-      ];
-    } else {
-      saakyItems = [
-        _BasicTool(
-            label: 'Sound',
-            icon: roomSoundMuted
-                ? Icons.volume_off_rounded
-                : Icons.volume_up_rounded,
-            onTap: _toggleRoomSound),
-        _BasicTool(
-            label: 'Room mode',
-            icon: Icons.tune_rounded,
-            onTap: _showChoosePartyMode),
-        _BasicTool(
-            label: 'Room theme',
-            icon: Icons.image_rounded,
-            onTap: _showRoomThemeStore),
-        _BasicTool(
-            label: 'Block effects',
-            icon: Icons.shield_rounded,
-            onTap: _showRoomEffects),
-        _BasicTool(
-            label: 'Seat',
-            icon: Icons.event_seat_rounded,
-            onTap: _showBasicToolsSeat),
-        _BasicTool(
-            label: 'Private room',
-            icon: Icons.home_rounded,
-            subtext: privateSubtext,
-            onTap: _togglePrivateRoom),
-        _BasicTool(
-            label: 'Counter',
-            icon: Icons.calculate_rounded,
-            badge: 'All',
-            subtext: 'Click Settings',
-            onTap: _toggleCharmCounter,
-            onSettingsTap: _showCounterSettings),
-        _BasicTool(
-            label: publicLabel,
-            icon: Icons.assignment_rounded,
-            onTap: _showPublicScreen),
-        _BasicTool(
-            label: 'Setting',
-            icon: Icons.settings_rounded,
-            onTap: _openRoomSettings),
-        _BasicTool(
-            label: 'Report',
-            icon: Icons.warning_rounded,
-            onTap: _reportRoom),
-        _BasicTool(
-            label: 'Launch event',
-            icon: Icons.flag_rounded,
-            onTap: _showLaunchEvent),
-        _BasicTool(
-            label: 'Lucky number',
-            textIcon: '777',
-            badge: 'Free',
-            subtext: 'Click Settings',
-            onTap: _showLuckyNumber,
-            onSettingsTap: _showLuckyNumberSettings),
-        _BasicTool(
-            label: 'Lucky Number Game',
-            icon: Icons.casino_rounded,
-            onTap: _showLuckyNumber),
-      ];
-    }
-    // VybeD tools kept (never remove a function).
-    final extraItems = <_BasicTool>[
-      _BasicTool(
-          label: 'Red Pocket (LP)',
-          icon: Icons.card_giftcard_rounded,
-          onTap: _showLuckyPouch),
-      if (isRoomHost)
-        _BasicTool(
-            label: 'VIP-only Room',
-            icon: Icons.workspace_premium_rounded,
-            onTap: _showVipOnlyRoom),
-      if (isRoomAdmin)
-        _BasicTool(
-            label: 'Chat clear',
-            icon: Icons.delete_sweep_rounded,
-            onTap: _clearRoomChat),
-      _BasicTool(
-          label: 'Messages',
-          icon: Icons.mark_chat_unread_rounded,
-          onTap: _openRoomInbox),
+    final tools = <(String, IconData, VoidCallback, bool)>[
+      (
+        'Room Type',
+        Icons.dashboard_customize_rounded,
+        _showRoomTypePanel,
+        isRoomAdmin,
+      ),
+      (
+        'Music',
+        Icons.music_note_rounded,
+        _showRoomMusic,
+        isRoomAdmin,
+      ),
+      (
+        'Effects',
+        Icons.auto_awesome_rounded,
+        _showRoomEffects,
+        true,
+      ),
+      (
+        'Red Pocket (LP)',
+        Icons.card_giftcard_rounded,
+        _showLuckyPouch,
+        true,
+      ),
+      (
+        roomMusic.outputMuted ? 'Sound Off' : 'Sound On',
+        roomMusic.outputMuted
+            ? Icons.volume_off_rounded
+            : Icons.volume_up_rounded,
+        _toggleRoomSound,
+        true,
+      ),
+      (
+        'Lucky Number',
+        Icons.confirmation_number_rounded,
+        _showLuckyNumber,
+        true,
+      ),
+      (
+        groupPkEnabled ? 'Stop Group PK' : 'Group PK',
+        Icons.sports_mma_rounded,
+        _toggleGroupPk,
+        true,
+      ),
+      (
+        'Public Screen',
+        Icons.tv_rounded,
+        _showPublicScreen,
+        isRoomAdmin,
+      ),
+      (
+        'VIP-only Room',
+        Icons.workspace_premium_rounded,
+        _showVipOnlyRoom,
+        isRoomHost,
+      ),
+      (
+        'Chat clear',
+        Icons.delete_sweep_rounded,
+        _clearRoomChat,
+        isRoomAdmin,
+      ),
+      (
+        'Report',
+        Icons.report_rounded,
+        _reportRoom,
+        !isRoomHost,
+      ),
     ];
-    final items = [...saakyItems, ...extraItems];
+
+    final visible = tools.where((tool) {
+      if (tool.$1 == 'Room Type' || tool.$1 == 'Music') return isRoomAdmin;
+      if (tool.$1 == 'Public Screen') return isRoomAdmin;
+      if (tool.$1 == 'VIP-only Room') return isRoomHost;
+      if (tool.$1 == 'Chat clear') return isRoomAdmin;
+      if (tool.$1 == 'Report') return !isRoomHost;
+      return true;
+    }).toList(growable: false);
 
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (sheetContext) => BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-        child: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Color.fromRGBO(21, 14, 30, 0.58),
-                Color.fromRGBO(21, 14, 30, 0.66),
-              ],
-            ),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Basic tools',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: items.length,
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 5,
-                      childAspectRatio: .74,
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 6,
-                    ),
-                    itemBuilder: (_, index) =>
-                        _basicToolsItem(items[index], sheetContext),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _basicToolsItem(_BasicTool tool, BuildContext sheetContext) {
-    final circle = Container(
-      width: 48,
-      height: 48,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: const Color.fromRGBO(0, 0, 0, 0.45),
-        border:
-            Border.all(color: Colors.white.withValues(alpha: .85), width: 1.2),
-      ),
-      alignment: Alignment.center,
-      child: tool.textIcon != null
-          ? Text(
-              tool.textIcon!,
-              style: const TextStyle(
-                color: Color(0xFFFFD76A),
-                fontSize: 15,
-                fontWeight: FontWeight.w900,
-              ),
-            )
-          : Icon(tool.icon, color: Colors.white, size: 22),
-    );
-    final circled = tool.badge == null
-        ? circle
-        : Stack(
-            clipBehavior: Clip.none,
-            children: [
-              circle,
-              Positioned(
-                right: -4,
-                top: -4,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF7B61FF),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    tool.badge!,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 8,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          );
-    return InkWell(
-      onTap: () {
-        Navigator.pop(sheetContext);
-        Future<void>.delayed(
-          const Duration(milliseconds: 220),
-          tool.onTap,
-        );
-      },
-      borderRadius: BorderRadius.circular(12),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          circled,
-          const SizedBox(height: 5),
-          Text(
-            tool.label,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          if (tool.subtext != null)
-            InkWell(
-              onTap: tool.onSettingsTap == null
-                  ? null
-                  : () {
-                      Navigator.pop(sheetContext);
-                      Future<void>.delayed(
-                        const Duration(milliseconds: 220),
-                        tool.onSettingsTap!,
-                      );
-                    },
-              child: Text(
-                tool.subtext!,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: tool.subtext == 'Click Settings'
-                      ? const Color(0xFFFFD76A)
-                      : Colors.white.withValues(alpha: .75),
-                  fontSize: 8,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  // ---- Saaky Basic tools handlers ----
-
-  Future<void> _showBasicToolsSeat() async {
-    if (mySeat != null) {
-      await _showSeatControls(mySeat!);
-      return;
-    }
-    for (var seat = 0; seat < roomSeatCount; seat++) {
-      if (membersBySeat.containsKey(seat)) continue;
-      if (lockedSeats.contains(seat)) continue;
-      await _tapSeat(seat);
-      return;
-    }
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('No empty seat right now')),
-    );
-  }
-
-  Future<void> _togglePrivateRoom() async {
-    if (!isRoomHost) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Only the room owner can change this')),
-      );
-      return;
-    }
-    final next = !roomLocked;
-    final ok = await _saveRoomConfiguration(locked: next);
-    if (!ok || !mounted) return;
-    setState(() {});
-    if (!next) return;
-    // Lock overlay (Saaky-style).
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      builder: (dialogContext) => Center(
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 48),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
-          decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: .85),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.lock_rounded, color: Colors.white, size: 48),
-              const SizedBox(height: 14),
-              const Text(
-                'The room has been set as private',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'A password is required to enter the room: ${roomLockCode ?? ''}',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white, fontSize: 14),
-              ),
-              const SizedBox(height: 18),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('OK'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _showSaakyToast(String message) {
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(message, textAlign: TextAlign.center),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: Colors.black.withValues(alpha: .75),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        duration: const Duration(seconds: 3),
-      ),
-    );
-  }
-
-  Future<void> _toggleCharmCounter() async {
-    if (charmCounterEnabled) {
-      // Counter is ON: show reset / turn-off buttons.
-      final action = await showModalBottomSheet<String>(
-        context: context,
-        backgroundColor: Colors.transparent,
-        builder: (sheetContext) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                FilledButton(
-                  onPressed: () => Navigator.pop(sheetContext, 'reset'),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                    backgroundColor: const Color(0xFF7B61FF),
-                  ),
-                  child: const Text('reset counter'),
-                ),
-                const SizedBox(height: 10),
-                FilledButton(
-                  onPressed: () => Navigator.pop(sheetContext, 'off'),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                    backgroundColor: const Color(0xFF7B61FF),
-                  ),
-                  child: const Text('turn off the counter'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-      if (action == null || !mounted) return;
-      if (action == 'reset') {
-        setState(() => charmCountsByUserId.clear());
-      } else {
-        setState(() {
-          charmCounterEnabled = false;
-          charmCountsByUserId.clear();
-        });
-      }
-      return;
-    }
-    setState(() => charmCounterEnabled = true);
-    _showSaakyToast('Charm counter active');
-  }
-
-  Future<void> _showCounterSettings() async {
-    var scope = charmCounterScope;
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text('Counter'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('Gift calculation'),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: _choicePill(
-                      label: 'Unlimited',
-                      selected: scope == 'all',
-                      onTap: () => setDialogState(() => scope = 'all'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _choicePill(
-                      label: 'Coin gifts only',
-                      selected: scope == 'coin',
-                      onTap: () => setDialogState(() => scope = 'coin'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          actions: [
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('save'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (saved != true || !mounted) return;
-    setState(() => charmCounterScope = scope);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('dvx.counter.scope', scope);
-  }
-
-  Widget _choicePill({
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: selected ? const Color(0xFF7B61FF) : TinniPalette.panel2,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-              color: Colors.white, fontWeight: FontWeight.w700),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _showLuckyNumberSettings() async {
-    // Lucky Number MULTIPLAYER game settings (VybeD design, 2026-12-04):
-    // Price (Free/10k/2lc/3lc/5lc, entry fee per player) + Range
-    // (1-9/10-99/100-999) + Participate AUTO 10 (fixed, max 10 join).
-    // Saving CREATES the game (owner/admin only); the floating panel
-    // then opens for everyone to join.
-    final prefs = await SharedPreferences.getInstance();
-    var price = prefs.getInt('dvx.lucky_number.price') ?? 0;
-    var range = prefs.getString('dvx.lucky_number.range') ?? '10-99';
-    const prices = <(int, String)>[
-      (0, 'Free'),
-      (10000, '🪙 10k'),
-      (200000, '🪙 2lc'),
-      (300000, '🪙 3lc'),
-      (500000, '🪙 5lc'),
-    ];
-    const ranges = <String>['1-9', '10-99', '100-999'];
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text('Lucky Number settings'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Price'),
-              const SizedBox(height: 12),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (var i = 0; i < prices.length; i++) ...[
-                      if (i > 0) const SizedBox(width: 8),
-                      _choicePill(
-                        label: prices[i].$2,
-                        selected: price == prices[i].$1,
-                        onTap: () =>
-                            setDialogState(() => price = prices[i].$1),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text('Range'),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  for (var i = 0; i < ranges.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 8),
-                    Expanded(
-                      child: _choicePill(
-                        label: ranges[i],
-                        selected: range == ranges[i],
-                        onTap: () =>
-                            setDialogState(() => range = ranges[i]),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 16),
-              const Text('Participate'),
-              const SizedBox(height: 12),
-              // Participate is AUTO 10 (his order: 2 and 5 removed).
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF7B61FF),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Text(
-                  '10',
-                  style: TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.w800),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
-                backgroundColor: const Color(0xFF7B61FF),
-              ),
-              child: const Text('Start game'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (saved != true || !mounted) return;
-    await prefs.setInt('dvx.lucky_number.price', price);
-    await prefs.setString('dvx.lucky_number.range', range);
-    // Create the multiplayer game on the server, then open the panel.
-    final result = await widget.state.backend.createLuckyGame(
-      roomId: widget.room.id,
-      price: price,
-      range: range,
-    );
-    if (!mounted) return;
-    if (result?['ok'] != true) {
-      final reason = result?['error']?.toString().replaceAll('_', ' ') ??
-          'Could not start the Lucky Number game.';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(reason)),
-      );
-      return;
-    }
-    final game = result?['game'] as Map<String, dynamic>?;
-    if (game != null) setState(() => luckyGame = game);
-    _openLuckyGamePanel();
-  }
-
-  Future<void> _showRoomThemeStore() async {
-    // Room theme store (Feature 6) — full page with Theme / Cover frame tabs.
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
       backgroundColor: TinniPalette.nearBlack,
       showDragHandle: true,
-      builder: (sheetContext) => DraggableScrollableSheet(
-        initialChildSize: .92,
-        minChildSize: .5,
-        maxChildSize: .96,
-        expand: false,
-        builder: (_, scrollController) => _RoomThemeStoreSheet(
-          state: this,
-          scrollController: scrollController,
-        ),
-      ),
-    );
-  }
-
-  Future<void> _showLaunchEvent() async {
-    // Launch event (Feature 13) — Room activities page.
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: TinniPalette.nearBlack,
-      showDragHandle: true,
-      builder: (sheetContext) => DraggableScrollableSheet(
-        initialChildSize: .55,
-        minChildSize: .4,
-        maxChildSize: .92,
-        expand: false,
-        builder: (_, scrollController) => _RoomActivitiesSheet(
-          state: this,
-          scrollController: scrollController,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: GridView.builder(
+            shrinkWrap: true,
+            itemCount: visible.length,
+            gridDelegate:
+                const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 4,
+              childAspectRatio: .88,
+              mainAxisSpacing: 6,
+              crossAxisSpacing: 6,
+            ),
+            itemBuilder: (_, index) {
+              final tool = visible[index];
+              return _roomToolTile(
+                label: tool.$1,
+                icon: tool.$2,
+                enabled: tool.$4,
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  Future<void>.delayed(
+                    const Duration(milliseconds: 220),
+                    tool.$3,
+                  );
+                },
+              );
+            },
+          ),
         ),
       ),
     );
@@ -10359,15 +8690,11 @@ class _RoomScreenState extends State<RoomScreen>
       if (playEffect) {
         // Dragon gifts skip the full-screen SVGA dialog (Vinay,
         // 2026-11-22): they fly in the screen centre, then to the DP.
-        // Block gift effects ON: every gift shows SIMPLE, no full-screen.
-        if (!blockGiftEffects &&
-            svgaKey.isNotEmpty &&
-            _isBigGift(displayGift) &&
-            !_isDragonGift(displayGift)) {
+        if (svgaKey.isNotEmpty && _isBigGift(displayGift) && !_isDragonGift(displayGift)) {
           await _playGiftSvga(displayGift, receiverId: receiverId, svgaKey: svgaKey);
-        } else if (!blockGiftEffects && videoKey.isNotEmpty) {
+        } else if (videoKey.isNotEmpty) {
           await _playGiftVideo(displayGift, receiverId: receiverId, videoKey: videoKey);
-        } else if (!blockGiftEffects && glbKey.isNotEmpty) {
+        } else if (glbKey.isNotEmpty) {
           await _playGiftGlb(displayGift, receiverId: receiverId, glbKey: glbKey);
         } else {
           _playGiftEffect(
@@ -10685,19 +9012,6 @@ class _RoomScreenState extends State<RoomScreen>
       '❤️', '🔥', '👏', '👍', '🎉', '🎁', '⭐', '💯',
       '🌹', '💎', '👑', '🎤', '🎵', '🤝', '😘', '🙏',
     ];
-    // CP (couple) emojis and Level emojis: tapping one sends it as a
-    // room message (just the emoji), so it shows as a reaction ON the
-    // user's seat (Saaky-style).
-    const cpEmojis = <String>[
-      '💕', '💑', '💏', '❤️‍🔥', '💖', '💘', '💝', '💞',
-      '💓', '💗', '💙', '💚', '💛', '🧡', '💜', '🤍',
-      '🫶', '👫', '👩‍❤️‍👨', '💍', '🌹', '💌', '😘', '🥰',
-    ];
-    const levelEmojis = <String>[
-      '⭐', '🌟', '✨', '💫', '🏆', '👑', '💎', '🔥',
-      '🎖️', '🏅', '🥇', '🥈', '🥉', '🎯', '💯', '🚀',
-      '👑', '🌠', '🎆', '🎇', '💪', '🦁', '🐉', '👑',
-    ];
     final result = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: TinniPalette.nearBlack,
@@ -10705,7 +9019,7 @@ class _RoomScreenState extends State<RoomScreen>
       isScrollControlled: true,
       builder: (sheetContext) => SafeArea(
         child: DefaultTabController(
-          length: 4,
+          length: 2,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 4, 14, 20),
             child: Column(
@@ -10716,10 +9030,8 @@ class _RoomScreenState extends State<RoomScreen>
                   unselectedLabelColor: Colors.white70,
                   indicatorColor: TinniPalette.brightGold,
                   tabs: [
-                    Tab(text: 'Default'),
-                    Tab(text: 'VIP'),
-                    Tab(text: 'CP'),
-                    Tab(text: 'Level'),
+                    Tab(text: 'Emoji'),
+                    Tab(text: '🐼 Panda'),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -10727,7 +9039,7 @@ class _RoomScreenState extends State<RoomScreen>
                   height: 340,
                   child: TabBarView(
                     children: [
-                      // Default tab: unicode emojis, inserted into the
+                      // Emoji tab: unicode emojis, inserted into the
                       // chat text field (unchanged behaviour).
                       GridView.count(
                         crossAxisCount: 6,
@@ -10748,7 +9060,7 @@ class _RoomScreenState extends State<RoomScreen>
                             ),
                         ],
                       ),
-                      // VIP tab: the 20 full-body panda emotes.
+                      // Panda tab: the 20 full-body panda emotes.
                       // Tapping one returns its marker, which the
                       // caller sends at once as a seat reaction.
                       GridView.count(
@@ -10798,46 +9110,6 @@ class _RoomScreenState extends State<RoomScreen>
                             ),
                         ],
                       ),
-                      // CP tab: couple emojis — sent as a seat reaction.
-                      GridView.count(
-                        crossAxisCount: 6,
-                        mainAxisSpacing: 8,
-                        crossAxisSpacing: 8,
-                        children: [
-                          for (final value in cpEmojis)
-                            InkWell(
-                              borderRadius: BorderRadius.circular(12),
-                              onTap: () => Navigator.pop(
-                                  sheetContext, '[seat]$value'),
-                              child: Center(
-                                child: Text(
-                                  value,
-                                  style: const TextStyle(fontSize: 28),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      // Level tab: level emojis — sent as a seat reaction.
-                      GridView.count(
-                        crossAxisCount: 6,
-                        mainAxisSpacing: 8,
-                        crossAxisSpacing: 8,
-                        children: [
-                          for (final value in levelEmojis)
-                            InkWell(
-                              borderRadius: BorderRadius.circular(12),
-                              onTap: () => Navigator.pop(
-                                  sheetContext, '[seat]$value'),
-                              child: Center(
-                                child: Text(
-                                  value,
-                                  style: const TextStyle(fontSize: 28),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
                     ],
                   ),
                 ),
@@ -10848,15 +9120,8 @@ class _RoomScreenState extends State<RoomScreen>
       ),
     );
     if (result == null || !mounted) return;
-    // A "[seat]<emoji>" marker (CP / Level tabs) is sent at once as a
-    // room message (just the emoji), so it shows as a reaction ON the
-    // user's seat. A panda marker is sent at once as a seat reaction;
-    // a unicode emoji is inserted into the chat text field as before.
-    if (result.startsWith('[seat]')) {
-      final emoji = result.substring('[seat]'.length);
-      if (emoji.isNotEmpty) unawaited(_sendInlineMessage(emoji));
-      return;
-    }
+    // A panda marker is sent at once as a seat reaction; a unicode
+    // emoji is inserted into the chat text field as before.
     final String? pandaName = pandaEmoteNameFromMarker(result);
     if (pandaName != null) {
       final String? marker = pandaEmoteMarkerForName(pandaName);
@@ -11107,7 +9372,7 @@ class _RoomScreenState extends State<RoomScreen>
               ),
             ),
           IconButton(
-            onPressed: _showRoomShareSheet,
+            onPressed: _shareRoomId,
             tooltip: 'Share room',
             icon: const TinniGlowIcon(
               icon: Icons.share_rounded,
@@ -11185,100 +9450,6 @@ class _RoomScreenState extends State<RoomScreen>
                 // 2026-11-23: "hamesha ke liye hata de"). The getter
                 // _monthTopGifterInRoom stays (never-delete rule), only the
                 // visible pill is gone.
-                // Top-3 gift senders (Saaky-style flame pill): flame + the
-                // day's total + the Top 3 senders' DPs, Top 1 first.
-                TinniPanel(
-                  key: const Key('room-flame-top3'),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                  onTap: _showRoomGiftRanking,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text('🔥', style: TextStyle(fontSize: 13)),
-                      const SizedBox(width: 3),
-                      Text(
-                        _compactRoomCoins(roomGiftDailyTotal),
-                        style: const TextStyle(
-                          color: TinniPalette.gold,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      if (roomGiftRanking.isNotEmpty) ...[
-                        const SizedBox(width: 6),
-                        SizedBox(
-                          width: 18.0 +
-                              ((roomGiftRanking.take(3).length - 1) * 12.0),
-                          height: 18,
-                          child: Stack(
-                            children: [
-                              for (var index = 0;
-                                  index < roomGiftRanking.take(3).length;
-                                  index++)
-                                Positioned(
-                                  left: index * 12.0,
-                                  child: CircleAvatar(
-                                    radius: 9,
-                                    backgroundColor: TinniPalette.panel2,
-                                    backgroundImage: roomGiftRanking[index]
-                                                    ['avatar_key']
-                                                ?.toString()
-                                                .isNotEmpty ==
-                                            true
-                                        ? NetworkImage(
-                                            widget.state.backend.fileUrl(
-                                              roomGiftRanking[index]
-                                                      ['avatar_key']
-                                                  .toString(),
-                                            ),
-                                            headers: widget.state.backend
-                                                .fileHeaders,
-                                          )
-                                        : null,
-                                    child: roomGiftRanking[index]
-                                                    ['avatar_key']
-                                                ?.toString()
-                                                .isNotEmpty ==
-                                            true
-                                        ? null
-                                        : const Icon(Icons.person_rounded,
-                                            size: 10),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                // Daily ranking (Saaky-style): "No ranking yet" until the
-                // Charm counter is ON and gifts arrive, then the daily total.
-                TinniPanel(
-                  key: const Key('room-daily-ranking'),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  onTap: _showRoomGiftRanking,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.emoji_events_rounded,
-                          color: TinniPalette.gold, size: 14),
-                      const SizedBox(width: 4),
-                      Text(
-                        charmCounterEnabled && roomGiftDailyTotal > 0
-                            ? 'Daily ranking ${_compactRoomCoins(roomGiftDailyTotal)}'
-                            : 'No ranking yet',
-                        style: const TextStyle(
-                          color: TinniPalette.gold,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
                 const Spacer(),
                 _RoomLampButton(onTap: _openLamp),
                 const SizedBox(width: 6),
@@ -11356,61 +9527,6 @@ class _RoomScreenState extends State<RoomScreen>
               ],
             ),
           ),
-          // Room BGM broadcast (VybeD, 2026-12-04): when someone on a
-          // seat broadcasts a song, every member sees the "now playing"
-          // bar. Songs are NEVER saved on the server — only the song
-          // info is shared; each phone plays from its own local songs.
-          if (roomBgm != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 2, 10, 2),
-              child: TinniPanel(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                onTap: () async {
-                  // Tap the bar: if this phone has the same song in
-                  // its local library, play it; otherwise just show it.
-                  final title =
-                      roomBgm!['song_title']?.toString().toLowerCase() ?? '';
-                  for (final s in roomMusic.library) {
-                    if (s.title.toLowerCase() == title) {
-                      roomMusic.addToQueue(s, widget.state.userId);
-                      await roomMusic.playNext();
-                      break;
-                    }
-                  }
-                },
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.music_note_rounded,
-                        color: Colors.green, size: 14),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        'Playing: ${roomBgm!['song_title'] ?? ''} — ${roomBgm!['started_by_name'] ?? ''}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    GestureDetector(
-                      onTap: () async {
-                        await widget.state.backend
-                            .stopRoomBgm(roomId: widget.room.id);
-                        unawaited(_refreshRoomBgm());
-                      },
-                      child: const Icon(Icons.stop_rounded,
-                          color: Colors.white70, size: 14),
-                    ),
-                  ],
-                ),
-              ),
-            ),
           // Top-of-room banner (Vinay, 2026-11-22): the 2-line banner
           // for every event (gift, Lucky win, Rocket, VIP entry). One
           // message at a time, rotating; hidden when the queue is
@@ -11782,19 +9898,6 @@ class _RoomScreenState extends State<RoomScreen>
                                 color: TinniPalette.cream,
                               ),
                             ),
-                          // Charm counter: 💓 + count under the seat name.
-                          if (charmCounterEnabled && member != null)
-                            Text(
-                              '💓 ${_compactCharm(charmCountsByUserId[seatUserId] ?? 0)}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: compactSeats ? 8 : 10,
-                                color: const Color(0xFFFF9ECF),
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
                           if (mine &&
                               widget.state.hasVipPrivilege('mic_chair'))
                             const Icon(
@@ -11895,48 +9998,6 @@ class _RoomScreenState extends State<RoomScreen>
                                         Image.network(widget.state.backend.fileUrl(roomWelcomeImageKey!), height: 116, fit: BoxFit.cover,
                                           errorBuilder: (_, __, ___) => const Text('Welcome picture unavailable')),
                                     ]),
-                                  ),
-                                ),
-                              // Announcement reward card (Saaky-style):
-                              // "Set room announcements of >= 20 words"
-                              // +16200 coins, one-time, owner only.
-                              if (isRoomHost &&
-                                  !announcementRewardClaimed &&
-                                  (roomAnnouncement == null ||
-                                      roomAnnouncement!
-                                              .trim()
-                                              .split(RegExp(r'\s+'))
-                                              .where((w) => w.isNotEmpty)
-                                              .length <
-                                          20))
-                                Card(
-                                  key: const Key('announcement-reward'),
-                                  color: const Color(0xFF2A1F12),
-                                  child: InkWell(
-                                    borderRadius: BorderRadius.circular(12),
-                                    onTap: () => _openRoomSettings(),
-                                    child: const Padding(
-                                      padding: EdgeInsets.all(10),
-                                      child: Row(
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              'Set room announcements of ≥ 20 words',
-                                              style: TextStyle(
-                                                  fontWeight:
-                                                      FontWeight.w800),
-                                            ),
-                                          ),
-                                          Text(
-                                            '+16200',
-                                            style: TextStyle(
-                                              color: TinniPalette.brightGold,
-                                              fontWeight: FontWeight.w900,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
                                   ),
                                 ),
                             ],
@@ -12060,33 +10121,6 @@ class _RoomScreenState extends State<RoomScreen>
                                 constraints: const BoxConstraints(maxWidth: 280),
                                 child: messageContent,
                               );
-                        // Lucky number draw: red banner in the chat.
-                        if (message['is_lucky_number'] == true) {
-                          final lucky =
-                              message['lucky_number']?.toString() ?? '';
-                          return Padding(
-                            key: Key('room-chat-message-$index'),
-                            padding: const EdgeInsets.fromLTRB(0, 4, 76, 4),
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 5),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFD32F2F),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  'Lucky number $lucky',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        }
                         return Padding(
                           key: Key('room-chat-message-$index'),
                           // Keep every room message visually separate and
@@ -12616,26 +10650,6 @@ class _RoomScreenState extends State<RoomScreen>
                 ),
               ),
             ),
-          // Launch event "Previewing" tag (Saaky-style): pink pill at
-          // the room bottom-right while an event is launched.
-          if (eventPreviewing)
-            Positioned(
-              right: 12,
-              bottom: 8,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFF8FA3),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Text(
-                  'Previewing',
-                  style: TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.w800),
-                ),
-              ),
-            ),
         ],
       ),
       bottomNavigationBar: AnimatedPadding(
@@ -12713,35 +10727,32 @@ class _RoomScreenState extends State<RoomScreen>
                     },
                   ),
                 if (!typingMode) ...<Widget>[
-                  // Saaky bottom bar: on seat = chat, smiley, mic, gift,
-                  // gamepad, envelope, 9-dot grid; not on seat = chat,
-                  // gift, gamepad, envelope, 9-dot grid.
-                  if (mySeat != null)
-                    IconButton(
-                      tooltip: 'Emoji & Emotes',
-                      onPressed: () {
-                        FocusManager.instance.primaryFocus?.unfocus();
-                        _showEmojiPicker();
-                      },
-                      icon: const TinniGlowIcon(
-                        icon: Icons.emoji_emotions_rounded,
-                        size: 20,
-                        boxSize: 36,
-                      ),
+                  IconButton(
+                    tooltip: 'Emoji & Emotes',
+                    onPressed: () {
+                      FocusManager.instance.primaryFocus?.unfocus();
+                      _showEmojiPicker();
+                    },
+                    icon: const TinniGlowIcon(
+                      icon: Icons.emoji_emotions_rounded,
+                      size: 20,
+                      boxSize: 36,
                     ),
-                  if (mySeat != null)
-                    IconButton(
-                      tooltip: 'Microphone',
-                      onPressed: () {
-                        FocusManager.instance.primaryFocus?.unfocus();
-                        _toggleMic();
-                      },
-                      icon: TinniGlowIcon(
-                        icon: muted ? Icons.mic_off_rounded : Icons.mic_rounded,
-                        size: 20,
-                        boxSize: 36,
-                      ),
+                  ),
+                  IconButton(
+                    tooltip: 'Microphone',
+                    onPressed: mySeat == null
+                        ? null
+                        : () {
+                            FocusManager.instance.primaryFocus?.unfocus();
+                            _toggleMic();
+                          },
+                    icon: TinniGlowIcon(
+                      icon: muted ? Icons.mic_off_rounded : Icons.mic_rounded,
+                      size: 20,
+                      boxSize: 36,
                     ),
+                  ),
                   IconButton(
                     tooltip: 'Gifts',
                     onPressed: () {
@@ -12755,25 +10766,10 @@ class _RoomScreenState extends State<RoomScreen>
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Games',
-                    onPressed: () {
-                      FocusManager.instance.primaryFocus?.unfocus();
-                      _openGames();
-                    },
+                    tooltip: 'Messages',
+                    onPressed: _openRoomInbox,
                     icon: const TinniGlowIcon(
-                      icon: Icons.sports_esports_rounded,
-                      size: 20,
-                      boxSize: 36,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Red Pocket',
-                    onPressed: () {
-                      FocusManager.instance.primaryFocus?.unfocus();
-                      _showLuckyPouch();
-                    },
-                    icon: const TinniGlowIcon(
-                      icon: Icons.mail_rounded,
+                      icon: Icons.mark_chat_unread_rounded,
                       size: 20,
                       boxSize: 36,
                     ),
@@ -12798,2377 +10794,6 @@ class _RoomScreenState extends State<RoomScreen>
   }
 }
 
-
-class _BasicTool {
-  const _BasicTool({
-    required this.label,
-    this.icon,
-    this.textIcon,
-    this.badge,
-    this.subtext,
-    required this.onTap,
-    this.onSettingsTap,
-  });
-
-  final String label;
-  final IconData? icon;
-  final String? textIcon;
-  final String? badge;
-  final String? subtext;
-  final VoidCallback onTap;
-  final VoidCallback? onSettingsTap;
-}
-
-class _RoomThemeItem {
-  const _RoomThemeItem({
-    required this.id,
-    required this.name,
-    required this.price,
-    required this.colors,
-  });
-
-  final String id;
-  final String name;
-  final int price;
-  final List<Color> colors;
-}
-
-const List<_RoomThemeItem> _roomThemeStoreItems = [
-  _RoomThemeItem(
-      id: 'halloween',
-      name: 'Halloween',
-      price: 15000000,
-      colors: [Color(0xFF0B3D3A), Color(0xFFFF7A1A)]),
-  _RoomThemeItem(
-      id: 'star-girl',
-      name: 'Star Girl',
-      price: 12000000,
-      colors: [Color(0xFF1B1040), Color(0xFFFFD76A)]),
-  _RoomThemeItem(
-      id: 'knight-errant',
-      name: 'Knight-errant',
-      price: 9000000,
-      colors: [Color(0xFF3B1F5E), Color(0xFFB388FF)]),
-  _RoomThemeItem(
-      id: 'voyage',
-      name: 'Voyage sailing ship',
-      price: 6000000,
-      colors: [Color(0xFF0A1E3C), Color(0xFF2E6F9E)]),
-  _RoomThemeItem(
-      id: 'throne',
-      name: 'Throne',
-      price: 3000000,
-      colors: [Color(0xFF2A1A05), Color(0xFFFFD76A)]),
-  _RoomThemeItem(
-      id: 'mystic-camel',
-      name: 'Mystic Camel Trail',
-      price: 12000000,
-      colors: [Color(0xFF4A2C0A), Color(0xFFE8B04B)]),
-  _RoomThemeItem(
-      id: 'giftbox',
-      name: 'Giftbox Celebration',
-      price: 30000,
-      colors: [Color(0xFF5E1040), Color(0xFFFFD76A)]),
-  _RoomThemeItem(
-      id: 'heartbeat',
-      name: 'Heartbeat Birthday',
-      price: 30000,
-      colors: [Color(0xFF7A1030), Color(0xFFFF8FA3)]),
-  _RoomThemeItem(
-      id: 'blossom',
-      name: 'Blossom Shore',
-      price: 3000000,
-      colors: [Color(0xFF8E4A7A), Color(0xFF7FD4E8)]),
-  _RoomThemeItem(
-      id: 'misty',
-      name: 'Misty Tropic Lagoon',
-      price: 3000000,
-      colors: [Color(0xFF0B4A3A), Color(0xFF4ADE80)]),
-  _RoomThemeItem(
-      id: 'oriental',
-      name: 'Oriental Vintage Courtyard',
-      price: 6000000,
-      colors: [Color(0xFF6B0F0F), Color(0xFFFFD76A)]),
-  _RoomThemeItem(
-      id: 'sapphire',
-      name: 'Sapphire Noble Hall',
-      price: 6000000,
-      colors: [Color(0xFF0F2A6B), Color(0xFF9DB8E8)]),
-];
-
-class _RoomThemeStoreSheet extends StatefulWidget {
-  const _RoomThemeStoreSheet({required this.state, required this.scrollController});
-
-  final _RoomScreenState state;
-  final ScrollController scrollController;
-
-  @override
-  State<_RoomThemeStoreSheet> createState() => _RoomThemeStoreSheetState();
-}
-
-class _RoomThemeStoreSheetState extends State<_RoomThemeStoreSheet> {
-  var _tab = 0; // 0 = Theme, 1 = Cover frame
-
-  _RoomScreenState get _s => widget.state;
-
-  Future<bool> _isThemeOwned(String id) async {
-    final prefs = await SharedPreferences.getInstance();
-    final until = prefs.getInt('dvx.theme.owned.$id') ?? 0;
-    return DateTime.now().millisecondsSinceEpoch < until;
-  }
-
-  Future<void> _previewTheme(_RoomThemeItem theme) async {
-    final owned = theme.id == 'default' || await _isThemeOwned(theme.id);
-    if (!mounted) return;
-    final use = await showDialog<bool>(
-      context: context,
-      barrierColor: Colors.black.withValues(alpha: .85),
-      builder: (dialogContext) => Scaffold(
-        backgroundColor: Colors.transparent,
-        body: Stack(
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: theme.colors,
-                ),
-              ),
-            ),
-            SafeArea(
-              child: Column(
-                children: [
-                  const SizedBox(height: 12),
-                  Text(
-                    theme.name,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const Spacer(),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-                    child: FilledButton(
-                      onPressed: () => Navigator.pop(dialogContext, true),
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(52),
-                        backgroundColor: const Color(0xFF7B61FF),
-                      ),
-                      child: Text(owned
-                          ? 'Use themes'
-                          : 'Use themes (${theme.price} / 7 days)'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (use != true || !mounted) return;
-    if (!owned) {
-      if (_s.widget.state.coins < theme.price) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text(
-                  'Not enough coins — need ${theme.price}, you have ${_s.widget.state.coins}.')),
-        );
-        return;
-      }
-      final result = await _s.widget.state.backend.purchaseCosmetic(
-        userId: _s.widget.state.userId,
-        itemId: 'room-theme-${theme.id}',
-      );
-      if (result?['ok'] != true) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Purchase failed. Please try again.')),
-        );
-        return;
-      }
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt(
-        'dvx.theme.owned.${theme.id}',
-        DateTime.now().millisecondsSinceEpoch +
-            const Duration(days: 7).inMilliseconds,
-      );
-      await _s.widget.state.refreshWallet();
-    }
-    final ok = await _s.applyRoomTheme(theme.id);
-    if (!mounted) return;
-    if (ok) {
-      Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${theme.name} theme applied for 7 days')),
-      );
-    }
-  }
-
-  Future<void> _customizeBackground() async {
-    var days = 1;
-    final buy = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text('Customize room background'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                  'If you are not satisfied, you can click to upload again'),
-              const SizedBox(height: 14),
-              Container(
-                width: double.infinity,
-                height: 120,
-                decoration: BoxDecoration(
-                  color: TinniPalette.panel2,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.add_rounded,
-                    color: Colors.white, size: 40),
-              ),
-              const SizedBox(height: 14),
-              const Text('Days of purchase'),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  IconButton(
-                    onPressed: days > 1
-                        ? () => setDialogState(() => days--)
-                        : null,
-                    icon: const Icon(Icons.remove_rounded),
-                  ),
-                  Text('$days',
-                      style: const TextStyle(
-                          fontSize: 18, fontWeight: FontWeight.w800)),
-                  IconButton(
-                    onPressed: () => setDialogState(() => days++),
-                    icon: const Icon(Icons.add_rounded),
-                  ),
-                ],
-              ),
-              Text('Price: ${1500000 * days} coins (1500000 / day)'),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('purchase'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (buy != true || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-          content: Text(
-              'Pick a picture from your gallery to use as the room background')),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: TinniPalette.nearBlack,
-      child: ListView(
-        controller: widget.scrollController,
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: [
-          Row(
-            children: [
-              IconButton(
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.arrow_back_rounded),
-              ),
-              const Expanded(
-                child: Text(
-                  'Room theme',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.w800),
-                ),
-              ),
-              const SizedBox(width: 48),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              _tabPill(label: 'Theme', selected: _tab == 0,
-                  onTap: () => setState(() => _tab = 0)),
-              const SizedBox(width: 8),
-              _tabPill(label: 'Cover frame', selected: _tab == 1,
-                  onTap: () => setState(() => _tab = 1)),
-            ],
-          ),
-          const SizedBox(height: 14),
-          if (_tab == 0) ...[
-            Row(
-              children: [
-                Expanded(
-                  child: InkWell(
-                    onTap: _customizeBackground,
-                    borderRadius: BorderRadius.circular(14),
-                    child: Container(
-                      height: 150,
-                      decoration: BoxDecoration(
-                        color: TinniPalette.panel2,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: const Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.add_rounded,
-                              color: Colors.white, size: 36),
-                          SizedBox(height: 8),
-                          Text('Customize room\nbackground',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(fontWeight: FontWeight.w700)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _themeCard(
-                    name: 'default theme',
-                    priceLabel: null,
-                    colors: const [Color(0xFF2A1A05), Color(0xFFFFD76A)],
-                    selected: _s.roomThemeId == 'dark',
-                    onTap: () async {
-                      final ok = await _s.applyRoomTheme('dark');
-                      if (ok && mounted) Navigator.pop(context);
-                    },
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: _roomThemeStoreItems.length,
-              gridDelegate:
-                  const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                childAspectRatio: .78,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-              ),
-              itemBuilder: (_, index) {
-                final theme = _roomThemeStoreItems[index];
-                return _themeCard(
-                  name: theme.name,
-                  priceLabel: '${theme.price}/7 days',
-                  colors: theme.colors,
-                  selected: _s.roomThemeId == theme.id,
-                  onTap: () => _previewTheme(theme),
-                );
-              },
-            ),
-          ] else ...[
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: 4,
-              gridDelegate:
-                  const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                childAspectRatio: .78,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-              ),
-              itemBuilder: (_, index) {
-                const frames = [
-                  ('Storm', [Color(0xFF0F2A6B), Color(0xFF7FD4E8)]),
-                  ('Blaze', [Color(0xFF6B0F0F), Color(0xFFFF7A1A)]),
-                  ('Tide', [Color(0xFF0A3D5E), Color(0xFF2E9E9E)]),
-                  ('diwali cover fr…', [Color(0xFF4A1A6B), Color(0xFFFFD76A)]),
-                ];
-                final frame = frames[index];
-                return _themeCard(
-                  name: frame.$1,
-                  priceLabel: 'Unlock event',
-                  colors: frame.$2,
-                  selected: false,
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                          content: Text(
-                              'This cover frame unlocks from an event')),
-                    );
-                  },
-                );
-              },
-            ),
-          ],
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              const Icon(Icons.monetization_on_rounded,
-                  color: TinniPalette.gold, size: 20),
-              const SizedBox(width: 6),
-              Text(
-                '${_s.widget.state.coins}',
-                style: const TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.w800),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _tabPill({
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
-          color:
-              selected ? const Color(0xFF7B61FF) : TinniPalette.panel2,
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: Text(label,
-            style: const TextStyle(
-                color: Colors.white, fontWeight: FontWeight.w700)),
-      ),
-    );
-  }
-
-  Widget _themeCard({
-    required String name,
-    required String? priceLabel,
-    required List<Color> colors,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: colors,
-          ),
-          borderRadius: BorderRadius.circular(14),
-          border: selected
-              ? Border.all(color: const Color(0xFF7B61FF), width: 2)
-              : null,
-        ),
-        child: Stack(
-          children: [
-            if (priceLabel != null)
-              Positioned(
-                left: 0,
-                top: 0,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFFFD76A),
-                    borderRadius: BorderRadius.only(
-                      topLeft: Radius.circular(14),
-                      bottomRight: Radius.circular(10),
-                    ),
-                  ),
-                  child: Text(
-                    priceLabel,
-                    style: const TextStyle(
-                      color: Colors.black,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ),
-            Positioned(
-              left: 10,
-              right: 10,
-              bottom: 10,
-              child: Text(
-                name,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            if (selected)
-              const Positioned(
-                right: 8,
-                bottom: 8,
-                child: Icon(Icons.check_circle_rounded,
-                    color: Color(0xFF7B61FF), size: 22),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _RoomActivitiesSheet extends StatefulWidget {
-  const _RoomActivitiesSheet({required this.state, required this.scrollController});
-
-  final _RoomScreenState state;
-  final ScrollController scrollController;
-
-  @override
-  State<_RoomActivitiesSheet> createState() => _RoomActivitiesSheetState();
-}
-
-class _RoomActivitiesSheetState extends State<_RoomActivitiesSheet> {
-  var _page = 0; // 0 = activities, 1 = event type, 2 = event information
-  var _eventType = 'Birthday Party';
-  var _eventTheme = '';
-  var _eventIntro = '';
-  var _launched = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: TinniPalette.nearBlack,
-      child: ListView(
-        controller: widget.scrollController,
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: [
-          if (_page == 0) ...[
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Room activities',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => setState(() => _page = 1),
-                  child: const Text('Organize',
-                      style: TextStyle(color: Color(0xFFB388FF))),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (!_launched)
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 32),
-                  child: Text('No events',
-                      style: TextStyle(color: TinniPalette.muted)),
-                ),
-              )
-            else
-              _eventCard(),
-          ] else if (_page == 1) ...[
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Event type',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close_rounded),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 170,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  _eventTypeCard(
-                      'Birthday Party', const Color(0xFF7B2D8B),
-                      const Color(0xFFFF8FA3), Icons.cake_rounded),
-                  const SizedBox(width: 12),
-                  _eventTypeCard('Dating', const Color(0xFFD6336C),
-                      const Color(0xFFFF8FA3), Icons.favorite_rounded),
-                  const SizedBox(width: 12),
-                  _eventTypeCard('Party Night', const Color(0xFF2D4A8B),
-                      const Color(0xFF7FD4E8), Icons.celebration_rounded),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: () => setState(() => _page = 2),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(50),
-                backgroundColor: const Color(0xFF7B61FF),
-              ),
-              child: const Text('Next'),
-            ),
-          ] else ...[
-            Row(
-              children: [
-                IconButton(
-                  onPressed: () => setState(() => _page = 1),
-                  icon: const Icon(Icons.arrow_back_rounded),
-                ),
-                const Expanded(
-                  child: Text(
-                    'Event information',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                  ),
-                ),
-                const SizedBox(width: 48),
-              ],
-            ),
-            const SizedBox(height: 8),
-            const Text('Event Time',
-                style: TextStyle(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 6),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: TinniPalette.panel2,
-                borderRadius: BorderRadius.circular(10),
-                border: const Border(
-                    bottom: BorderSide(color: Colors.orange, width: 2)),
-              ),
-              child: const Text('Today 17:58 — 18:58 (1 hour)'),
-            ),
-            const SizedBox(height: 16),
-            const Text('Event theme',
-                style: TextStyle(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 6),
-            TextField(
-              maxLength: 30,
-              decoration: const InputDecoration(
-                hintText: 'Enter the event theme',
-                counterText: '',
-              ),
-              onChanged: (value) => setState(() => _eventTheme = value),
-            ),
-            Text('${_eventTheme.length}/30',
-                textAlign: TextAlign.right,
-                style: const TextStyle(color: TinniPalette.muted)),
-            const SizedBox(height: 8),
-            const Text('Event introduction',
-                style: TextStyle(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 6),
-            TextField(
-              maxLines: 3,
-              decoration: const InputDecoration(
-                hintText: 'Enter the event introduction',
-              ),
-              onChanged: (value) => setState(() => _eventIntro = value),
-            ),
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: () {
-                setState(() {
-                  _launched = true;
-                  _page = 0;
-                });
-                widget.state.setState(() {
-                  widget.state.eventPreviewing = true;
-                });
-              },
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(50),
-                backgroundColor: const Color(0xFF7B61FF),
-              ),
-              child: const Text('Launch event'),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _eventTypeCard(
-      String type, Color c1, Color c2, IconData icon) {
-    final selected = _eventType == type;
-    return InkWell(
-      onTap: () => setState(() => _eventType = type),
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        width: 150,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [c1, c2]),
-          borderRadius: BorderRadius.circular(16),
-          border: selected
-              ? Border.all(color: const Color(0xFF7B61FF), width: 3)
-              : null,
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: Colors.white, size: 44),
-            const SizedBox(height: 10),
-            Text(type,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                    color: Colors.white, fontWeight: FontWeight.w800)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _eventCard() {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF8E2D6B), Color(0xFFFF8FA3)],
-        ),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Spacer(),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: .35),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(_eventType,
-                    style: const TextStyle(
-                        color: Colors.white, fontWeight: FontWeight.w700)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            _eventTheme.isEmpty ? 'My event' : _eventTheme,
-            style: const TextStyle(
-                color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 4),
-          const Text('Today 17:58 - 18:58',
-              style: TextStyle(color: Colors.white)),
-          const SizedBox(height: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Text('Previewing',
-                style: TextStyle(
-                    color: Colors.black, fontWeight: FontWeight.w700)),
-          ),
-          if (_eventIntro.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(_eventIntro, style: const TextStyle(color: Colors.white)),
-          ],
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .25),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Text('0 persons joined >',
-                    style: TextStyle(color: Colors.white)),
-              ),
-              const Spacer(),
-              IconButton(
-                onPressed: () async {
-                  final confirm = await showDialog<bool>(
-                    context: context,
-                    builder: (dialogContext) => AlertDialog(
-                      title: const Text('Cancel event?'),
-                      content: const Text(
-                          'Do you want to cancel ending this event?'),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(dialogContext, false),
-                          child: const Text('Cancel'),
-                        ),
-                        FilledButton(
-                          onPressed: () => Navigator.pop(dialogContext, true),
-                          child: const Text('Confirm'),
-                        ),
-                      ],
-                    ),
-                  );
-                  if (confirm == true) {
-                    setState(() => _launched = false);
-                    widget.state.setState(() {
-                      widget.state.eventPreviewing = false;
-                    });
-                  }
-                },
-                icon: const Icon(Icons.delete_rounded, color: Colors.white),
-              ),
-              IconButton(
-                onPressed: () => setState(() => _page = 1),
-                icon: const Icon(Icons.edit_rounded, color: Colors.white),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BgmPlaylistPage extends StatefulWidget {
-  const _BgmPlaylistPage({
-    required this.state,
-    required this.onRefresh,
-    required this.onAddMusic,
-  });
-
-  final _RoomScreenState state;
-  final VoidCallback onRefresh;
-  final Future<void> Function() onAddMusic;
-
-  @override
-  State<_BgmPlaylistPage> createState() => _BgmPlaylistPageState();
-}
-
-class _BgmPlaylistPageState extends State<_BgmPlaylistPage> {
-  var _query = '';
-  var _deleteMode = false;
-  final _selected = <String>{};
-
-  KtvService get _music => widget.state.roomMusic;
-
-  @override
-  Widget build(BuildContext context) {
-    final queue = _music.queue;
-    final q = _query.trim().toLowerCase();
-    final filtered = q.isEmpty
-        ? queue
-        : queue
-            .where((e) =>
-                e.song.title.toLowerCase().contains(q) ||
-                e.song.singer.toLowerCase().contains(q))
-            .toList();
-    return Column(
-      children: [
-        Row(
-          children: [
-            IconButton(
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.arrow_back_rounded),
-            ),
-            const Expanded(
-              child: Text('playlist',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            ),
-            TextButton(
-              onPressed: queue.isEmpty
-                  ? null
-                  : () async {
-                      if (_deleteMode) {
-                        var currentRemoved = false;
-                        for (final id in _selected) {
-                          if (_music.current?.song.id == id) {
-                            currentRemoved = true;
-                          }
-                          _music.queue
-                              .removeWhere((e) => e.song.id == id);
-                        }
-                        if (currentRemoved) {
-                          await _music.stopPlayback();
-                          _music.current = null;
-                          if (_music.queue.isNotEmpty) {
-                            await _music.playNext();
-                          }
-                        }
-                        setState(() {
-                          _deleteMode = false;
-                          _selected.clear();
-                        });
-                        widget.onRefresh();
-                      } else {
-                        setState(() => _deleteMode = true);
-                      }
-                    },
-              child: Text(_deleteMode ? 'Done' : 'Delete',
-                  style: const TextStyle(color: Color(0xFFB388FF))),
-            ),
-          ],
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: TextField(
-            decoration: const InputDecoration(
-              hintText: 'search for music',
-              prefixIcon: Icon(Icons.search_rounded),
-            ),
-            onChanged: (v) => setState(() => _query = v),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Expanded(
-          child: filtered.isEmpty
-              ? const Center(
-                  child: Text('empty playlist',
-                      style: TextStyle(color: TinniPalette.muted)))
-              : ListView.builder(
-                  itemCount: filtered.length,
-                  itemBuilder: (_, i) {
-                    final entry = filtered[i];
-                    final song = entry.song;
-                    final playing = _music.current?.song.id == song.id &&
-                        _music.isPlaying;
-                    return ListTile(
-                      leading: playing
-                          ? const Icon(Icons.equalizer_rounded,
-                              color: Colors.green)
-                          : const Icon(Icons.music_note_rounded),
-                      title: Text(song.title,
-                          maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(song.singer),
-                      trailing: _deleteMode
-                          ? Checkbox(
-                              value: _selected.contains(song.id),
-                              onChanged: (v) => setState(() {
-                                if (v == true) {
-                                  _selected.add(song.id);
-                                } else {
-                                  _selected.remove(song.id);
-                                }
-                              }),
-                            )
-                          : null,
-                      onTap: _deleteMode
-                          ? () => setState(() {
-                                if (_selected.contains(song.id)) {
-                                  _selected.remove(song.id);
-                                } else {
-                                  _selected.add(song.id);
-                                }
-                              })
-                          : () async {
-                              if (playing) {
-                                await _music.togglePlayPause();
-                              } else {
-                                _music.queue.removeWhere(
-                                    (e) => e.song.id == song.id);
-                                _music.queue.insert(0, entry);
-                                await _music.playNext();
-                              }
-                              setState(() {});
-                              widget.onRefresh();
-                            },
-                    );
-                  },
-                ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: Column(
-            children: [
-              // Play for room: broadcast the currently playing song to
-              // the WHOLE room (Worker shares the now-playing info;
-              // the song itself stays local on each phone).
-              if (_music.current != null)
-                FilledButton.icon(
-                  onPressed: () async {
-                    final song = _music.current!.song;
-                    final result = await widget.state.widget.state.backend
-                        .broadcastRoomBgm(
-                      roomId: widget.state.widget.room.id,
-                      songTitle: song.title,
-                      singer: song.singer,
-                    );
-                    if (!context.mounted) return;
-                    if (result?['ok'] == true) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                            content: Text('Playing for the room: ${song.title}')),
-                      );
-                      widget.onRefresh();
-                    } else {
-                      final reason = result?['error']
-                              ?.toString()
-                              .replaceAll('_', ' ') ??
-                          'Could not broadcast.';
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(reason)),
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.campaign_rounded),
-                  label: const Text('Play for room'),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(50),
-                    backgroundColor: const Color(0xFF43A047),
-                  ),
-                ),
-              if (_music.current != null) const SizedBox(height: 8),
-              FilledButton(
-                onPressed: () async {
-                  await widget.onAddMusic();
-                  setState(() {});
-                },
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(50),
-                  backgroundColor: const Color(0xFF7B61FF),
-                ),
-                child: const Text('add music'),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _BgmLocalMusicPage extends StatefulWidget {
-  const _BgmLocalMusicPage({required this.state, required this.onRefresh});
-
-  final _RoomScreenState state;
-  final VoidCallback onRefresh;
-
-  @override
-  State<_BgmLocalMusicPage> createState() => _BgmLocalMusicPageState();
-}
-
-class _BgmLocalMusicPageState extends State<_BgmLocalMusicPage> {
-  var _query = '';
-  var _scanning = false;
-  final _selected = <String>{};
-
-  KtvService get _music => widget.state.roomMusic;
-
-  List<Song> get _localSongs =>
-      _music.library.where((s) => s.local).toList();
-
-  Future<void> _autoScan() async {
-    final allow = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text(
-            'Allow VybeD to access photos and media on your device?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text("Don't allow"),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Allow'),
-          ),
-        ],
-      ),
-    );
-    if (allow != true || !mounted) return;
-    setState(() => _scanning = true);
-    try {
-      final files =
-          await FilePicker.pickFiles(type: FileType.audio);
-      for (final file in files) {
-        final path = file.path;
-        if (path == null) continue;
-        try {
-          await _music.importLocalSong(fileName: file.name, sourcePath: path);
-        } catch (_) {}
-      }
-    } finally {
-      if (mounted) setState(() => _scanning = false);
-    }
-    widget.onRefresh();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final q = _query.trim().toLowerCase();
-    final songs = q.isEmpty
-        ? _localSongs
-        : _music
-            .search(_query)
-            .where((s) => s.local)
-            .toList();
-    final allSelected =
-        songs.isNotEmpty && songs.every((s) => _selected.contains(s.id));
-    return Column(
-      children: [
-        Row(
-          children: [
-            IconButton(
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.arrow_back_rounded),
-            ),
-            const Expanded(
-              child: Text('local music',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            ),
-            TextButton(
-              onPressed: _scanning ? null : _autoScan,
-              child: Text(
-                _scanning ? 'Scanning...' : 'auto scan',
-                style: TextStyle(
-                    color: _scanning
-                        ? Colors.grey
-                        : const Color(0xFFB388FF)),
-              ),
-            ),
-          ],
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: TextField(
-            decoration: const InputDecoration(
-              hintText: 'search for local music',
-              prefixIcon: Icon(Icons.search_rounded),
-            ),
-            onChanged: (v) => setState(() => _query = v),
-          ),
-        ),
-        const SizedBox(height: 8),
-        if (_scanning)
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text('Scanning local music for you...'),
-          ),
-        Expanded(
-          child: songs.isEmpty
-              ? const Center(
-                  child: Text('No local music yet',
-                      style: TextStyle(color: TinniPalette.muted)))
-              : ListView.builder(
-                  itemCount: songs.length,
-                  itemBuilder: (_, i) {
-                    final song = songs[i];
-                    return CheckboxListTile(
-                      value: _selected.contains(song.id),
-                      onChanged: (v) => setState(() {
-                        if (v == true) {
-                          _selected.add(song.id);
-                        } else {
-                          _selected.remove(song.id);
-                        }
-                      }),
-                      title: Text(song.title,
-                          maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(song.singer),
-                    );
-                  },
-                ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: Row(
-            children: [
-              Checkbox(
-                value: allSelected,
-                onChanged: songs.isEmpty
-                    ? null
-                    : (v) => setState(() {
-                          if (allSelected) {
-                            _selected.clear();
-                          } else {
-                            _selected.addAll(songs.map((s) => s.id));
-                          }
-                        }),
-              ),
-              const Text('select all'),
-              const Spacer(),
-              FilledButton(
-                onPressed: _selected.isEmpty
-                    ? null
-                    : () {
-                        final userId =
-                            widget.state.widget.state.userId;
-                        for (final id in _selected) {
-                          final song = _localSongs.firstWhere(
-                            (s) => s.id == id,
-                            orElse: () => _localSongs.first,
-                          );
-                          _music.addToQueue(song, userId);
-                        }
-                        Navigator.pop(context);
-                        widget.onRefresh();
-                      },
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF7B61FF),
-                ),
-                child: const Text('add to playlist'),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Room Score List (Saaky-style): purple gradient, Daily/Monthly/Total
-/// tabs, top-3 podium with crowns, ranks 4-20, the current user's row at
-/// the bottom, and a "?" help page (member group help: upgrade table,
-/// monthly rewards, points table). Scores come from the room gift
-/// ranking (gift_events): the score is the coins a member sent in the
-/// room in that period.
-class _RoomScoreListSheet extends StatefulWidget {
-  const _RoomScoreListSheet({required this.roomId, required this.backend});
-
-  final String roomId;
-  final BackendApi backend;
-
-  @override
-  State<_RoomScoreListSheet> createState() => _RoomScoreListSheetState();
-}
-
-class _RoomScoreListSheetState extends State<_RoomScoreListSheet> {
-  var _period = 'day';
-  List<Map<String, dynamic>> _rows = const [];
-  var _loading = true;
-  var _showHelp = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    setState(() => _loading = true);
-    final value = await widget.backend.roomGiftRanking(
-      roomId: widget.roomId,
-      period: _period,
-    );
-    if (!mounted) return;
-    final raw = value?['ranking'];
-    setState(() {
-      _rows = raw is List
-          ? raw
-              .whereType<Map>()
-              .map((row) => Map<String, dynamic>.from(row))
-              .toList(growable: false)
-          : const <Map<String, dynamic>>[];
-      _loading = false;
-    });
-  }
-
-  String _compact(int value) {
-    if (value >= 1000000000) return '${(value / 1000000000).toStringAsFixed(1)}B';
-    if (value >= 1000000) return '${(value / 1000000).toStringAsFixed(1)}M';
-    if (value >= 1000) return '${(value / 1000).toStringAsFixed(1)}k';
-    return value.toString();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final top3 = _rows.take(3).toList();
-    final rest = _rows.skip(3).take(17).toList();
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFF7B61FF), Color(0xFF4A2E8A), Color(0xFF1E0B33)],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: SafeArea(
-        child: Column(
-          children: [
-            Row(
-              children: [
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-                ),
-                const Expanded(
-                  child: Text(
-                    'Room Score List',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800),
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => setState(() => _showHelp = !_showHelp),
-                  icon: const Icon(Icons.help_outline_rounded,
-                      color: Colors.white),
-                ),
-              ],
-            ),
-            if (_showHelp)
-              Expanded(child: _RoomScoreHelpPage(onClose: () => setState(() => _showHelp = false)))
-            else ...[
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (final entry in const [
-                    ('day', 'Daily'),
-                    ('month', 'Monthly'),
-                    ('lifetime', 'Total'),
-                  ])
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: ChoiceChip(
-                        label: Text(entry.$2),
-                        selected: _period == entry.$1,
-                        selectedColor: Colors.white,
-                        labelStyle: TextStyle(
-                            color: _period == entry.$1
-                                ? const Color(0xFF7B61FF)
-                                : Colors.white),
-                        onSelected: (_) {
-                          setState(() => _period = entry.$1);
-                          _load();
-                        },
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              if (_loading)
-                const Expanded(
-                    child: Center(child: CircularProgressIndicator()))
-              else if (_rows.isEmpty)
-                const Expanded(
-                  child: Center(
-                    child: Text('No one on the list',
-                        style: TextStyle(color: Colors.white70)),
-                  ),
-                )
-              else
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                    children: [
-                      // Top-3 podium.
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          for (var i = 0; i < top3.length; i++)
-                            _podiumPlace(top3[i], i + 1),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      for (var i = 0; i < rest.length; i++)
-                        _rankRow(rest[i], i + 4),
-                    ],
-                  ),
-                ),
-              // Bottom row: the current user's rank + score.
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                decoration: const BoxDecoration(
-                  color: Colors.black26,
-                  border: Border(
-                      top: BorderSide(color: Colors.white24)),
-                ),
-                child: Row(
-                  children: [
-                    const Text('99+',
-                        style: TextStyle(
-                            color: Colors.white, fontWeight: FontWeight.w800)),
-                    const SizedBox(width: 8),
-                    const Text('You',
-                        style: TextStyle(color: Colors.white70)),
-                    const Spacer(),
-                    Text(
-                      _compact(_rows.fold<int>(
-                          0,
-                          (sum, row) =>
-                              sum +
-                              (int.tryParse(row['sent_coins']?.toString() ??
-                                      '') ??
-                                  0))),
-                      style: const TextStyle(
-                          color: Colors.white, fontWeight: FontWeight.w800),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _podiumPlace(Map<String, dynamic> row, int place) {
-    final avatar = row['avatar_key']?.toString() ?? '';
-    final name = row['display_name']?.toString() ?? 'User';
-    final score =
-        int.tryParse(row['sent_coins']?.toString() ?? '') ?? 0;
-    final height = place == 1 ? 90.0 : (place == 2 ? 70.0 : 60.0);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Column(
-        children: [
-          if (place == 1)
-            const Icon(Icons.emoji_events_rounded,
-                color: Colors.amber, size: 28),
-          CircleAvatar(
-            radius: place == 1 ? 30 : 24,
-            backgroundImage: avatar.isNotEmpty
-                ? NetworkImage(widget.backend.fileUrl(avatar),
-                    headers: widget.backend.fileHeaders)
-                : null,
-            child: avatar.isNotEmpty
-                ? null
-                : const Icon(Icons.person_rounded, color: Colors.white),
-          ),
-          const SizedBox(height: 4),
-          SizedBox(
-            width: 72,
-            child: Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700),
-            ),
-          ),
-          Text(
-            _compact(score),
-            style: const TextStyle(
-                color: Colors.white70,
-                fontSize: 11,
-                fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 4),
-          Container(
-            width: 72,
-            height: height * 0.4,
-            decoration: BoxDecoration(
-              color: place == 1
-                  ? Colors.amber.shade700
-                  : (place == 2
-                      ? Colors.grey.shade400
-                      : Colors.brown.shade400),
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(8)),
-            ),
-            alignment: Alignment.topCenter,
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              '$place',
-              style: const TextStyle(
-                  color: Colors.white, fontWeight: FontWeight.w900),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _rankRow(Map<String, dynamic> row, int rank) {
-    final avatar = row['avatar_key']?.toString() ?? '';
-    final name = row['display_name']?.toString() ?? 'User';
-    final score =
-        int.tryParse(row['sent_coins']?.toString() ?? '') ?? 0;
-    return ListTile(
-      leading: Text(
-        '$rank',
-        style: const TextStyle(
-            color: Colors.white, fontWeight: FontWeight.w800),
-      ),
-      title: Text(name,
-          style: const TextStyle(color: Colors.white),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis),
-      trailing: Text(_compact(score),
-          style: const TextStyle(
-              color: Colors.white, fontWeight: FontWeight.w800)),
-    );
-  }
-}
-
-/// Member group help page (Room Score List "?"): upgrade table L1-30,
-/// monthly rewards, and the points table.
-class _RoomScoreHelpPage extends StatelessWidget {
-  const _RoomScoreHelpPage({required this.onClose});
-
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-      children: [
-        Row(
-          children: [
-            const Expanded(
-              child: Text('Member group help',
-                  style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800)),
-            ),
-            TextButton(
-              onPressed: onClose,
-              child: const Text('Close',
-                  style: TextStyle(color: Colors.white)),
-            ),
-          ],
-        ),
-        _helpSection(
-          title: 'How to upgrade the room level',
-          body:
-              'The room level grows with the total score of all members. Higher levels allow more admins and members.',
-        ),
-        _helpSection(
-          title: 'Upgrade table (admins / members)',
-          body:
-              'L1: 10 admins / 30 members\nL5: 15 admins / 100 members\nL10: 20 admins / 200 members\nL15: 25 admins / 300 members\nL20: 30 admins / 400 members\nL25: 35 admins / 500 members\nL30: 45 admins / 600 members\nRoom logo and themes upgrade at levels 5, 10, 15, 20, 25 and 30.',
-        ),
-        _helpSection(
-          title: 'Monthly rewards',
-          body:
-              'TOP1: Room cover frame 15 days + Room background 15 days + Rename tags 3 times\nTOP2: Room cover frame 15 days + Room background 15 days + Rename tags 2 times\nTOP3: Rename tags 1 time\nTOP4-10: Rename tags 1 time',
-        ),
-        _helpSection(
-          title: 'How points are earned',
-          body:
-              'Room activity 10 min: 81000 points/min (non-member), 162000/min (member)\nUse microphone 10 min: 81000 / 162000\nConsume in room: no limit, 1 point per coin, 2 points per coin (member)',
-        ),
-        _helpSection(
-          title: 'Member Contribution List',
-          body:
-              'The contribution list ranks members by the score they earned in this room (gifts sent + activity).',
-        ),
-      ],
-    );
-  }
-
-  Widget _helpSection({required String title, required String body}) {
-    return ExpansionTile(
-      title: Text(title,
-          style: const TextStyle(
-              color: Colors.white, fontWeight: FontWeight.w700)),
-      iconColor: Colors.white,
-      collapsedIconColor: Colors.white70,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          child: Text(body,
-              style: const TextStyle(color: Colors.white70)),
-        ),
-      ],
-    );
-  }
-}
-
-/// Membership Center (Saaky-style): Member List / Review application
-/// tabs, search by nickname, join settings (gear), and the Member
-/// Contribution List (bar chart icon).
-class _MembershipCenterSheet extends StatefulWidget {
-  const _MembershipCenterSheet({required this.state});
-
-  final _RoomScreenState state;
-
-  @override
-  State<_MembershipCenterSheet> createState() =>
-      _MembershipCenterSheetState();
-}
-
-class _MembershipCenterSheetState extends State<_MembershipCenterSheet> {
-  var _query = '';
-  List<Map<String, dynamic>> _requests = const [];
-  var _requestsLoading = false;
-
-  _RoomScreenState get _room => widget.state;
-
-  Future<void> _loadRequests() async {
-    setState(() => _requestsLoading = true);
-    final rows = await _room.widget.state.backend.roomJoinRequests(
-      roomId: _room.widget.room.id,
-    );
-    if (!mounted) return;
-    setState(() {
-      _requests = rows;
-      _requestsLoading = false;
-    });
-  }
-
-  Future<void> _showJoinSettings() async {
-    final current = await _room.widget.state.backend.roomJoinMode(
-      roomId: _room.widget.room.id,
-    );
-    if (!mounted) return;
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: TinniPalette.nearBlack,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: Text(
-                'Join settings',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-              ),
-            ),
-            for (final entry in const [
-              ('direct', 'Users join directly'),
-              ('approval', 'Join after approval by the room owner or administrator'),
-              ('prohibit', 'Prohibit joining'),
-            ])
-              RadioListTile<String>(
-                title: Text(entry.$2),
-                value: entry.$1,
-                groupValue: current,
-                onChanged: (value) {
-                  if (value != null) Navigator.pop(sheetContext, value);
-                },
-              ),
-            TextButton(
-              onPressed: () => Navigator.pop(sheetContext),
-              child: const Text('Cancel'),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
-    if (picked == null || picked == current || !mounted) return;
-    final ok = await _room.widget.state.backend.setRoomJoinMode(
-      roomId: _room.widget.room.id,
-      joinMode: picked,
-    );
-    if (mounted && ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Join settings updated')),
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final q = _query.trim().toLowerCase();
-    final members = _room.roomMembers
-        .where((m) =>
-            q.isEmpty ||
-            (m['display_name']?.toString().toLowerCase() ?? '')
-                .contains(q))
-        .toList();
-    return Column(
-      children: [
-        Row(
-          children: [
-            IconButton(
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.arrow_back_rounded),
-            ),
-            const Expanded(
-              child: Text(
-                'Membership Center',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Join settings',
-              onPressed: _showJoinSettings,
-              icon: const Icon(Icons.settings_rounded),
-            ),
-            IconButton(
-              tooltip: 'Member Contribution List',
-              onPressed: () {
-                Navigator.pop(context);
-                _room._showRoomScoreList();
-              },
-              icon: const Icon(Icons.bar_chart_rounded),
-            ),
-          ],
-        ),
-        const TabBar(
-          labelColor: TinniPalette.brightGold,
-          unselectedLabelColor: Colors.white70,
-          indicatorColor: TinniPalette.brightGold,
-          tabs: [
-            Tab(text: 'Member List'),
-            Tab(text: 'Review application'),
-          ],
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: TextField(
-            decoration: const InputDecoration(
-              hintText: "Please enter your friend's nickname",
-              prefixIcon: Icon(Icons.search_rounded),
-            ),
-            onChanged: (v) => setState(() => _query = v),
-          ),
-        ),
-        Expanded(
-          child: TabBarView(
-            children: [
-              members.isEmpty
-                  ? const Center(
-                      child: Text('No members yet',
-                          style: TextStyle(color: TinniPalette.muted)))
-                  : ListView.builder(
-                      itemCount: members.length,
-                      itemBuilder: (_, i) {
-                        final m = members[i];
-                        final userId = m['user_id']?.toString() ?? '';
-                        final name =
-                            m['display_name']?.toString() ?? 'User';
-                        final avatar =
-                            m['avatar_key']?.toString() ?? '';
-                        final isMe =
-                            userId == _room.widget.state.userId;
-                        return ListTile(
-                          leading: CircleAvatar(
-                            backgroundImage: avatar.isNotEmpty
-                                ? NetworkImage(
-                                    _room.widget.state.backend
-                                        .fileUrl(avatar),
-                                    headers: _room.widget.state.backend
-                                        .fileHeaders,
-                                  )
-                                : null,
-                            child: avatar.isNotEmpty
-                                ? null
-                                : const Icon(Icons.person_rounded),
-                          ),
-                          title: Text(name),
-                          subtitle: Text(userId),
-                          trailing: isMe
-                              ? const Text('Myself',
-                                  style: TextStyle(
-                                      color: TinniPalette.muted))
-                              : null,
-                        );
-                      },
-                    ),
-              _ReviewApplicationTab(
-                requests: _requests,
-                loading: _requestsLoading,
-                onLoad: _loadRequests,
-                onResolve: (targetId, action) async {
-                  final ok = await _room.widget.state.backend
-                      .resolveJoinRequest(
-                    roomId: _room.widget.room.id,
-                    targetUserId: targetId,
-                    action: action,
-                  );
-                  if (ok) await _loadRequests();
-                },
-              ),
-            ],
-          ),
-        ),
-        const Padding(
-          padding: EdgeInsets.only(bottom: 12),
-          child: Text('All content loaded',
-              style: TextStyle(color: TinniPalette.muted)),
-        ),
-      ],
-    );
-  }
-}
-
-class _ReviewApplicationTab extends StatefulWidget {
-  const _ReviewApplicationTab({
-    required this.requests,
-    required this.loading,
-    required this.onLoad,
-    required this.onResolve,
-  });
-
-  final List<Map<String, dynamic>> requests;
-  final bool loading;
-  final Future<void> Function() onLoad;
-  final Future<void> Function(String targetId, String action) onResolve;
-
-  @override
-  State<_ReviewApplicationTab> createState() =>
-      _ReviewApplicationTabState();
-}
-
-class _ReviewApplicationTabState extends State<_ReviewApplicationTab> {
-  @override
-  void initState() {
-    super.initState();
-    widget.onLoad();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (widget.loading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (widget.requests.isEmpty) {
-      return const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.home_rounded,
-                size: 48, color: TinniPalette.muted),
-            SizedBox(height: 8),
-            Text('No user application yet',
-                style: TextStyle(color: TinniPalette.muted)),
-          ],
-        ),
-      );
-    }
-    return ListView.builder(
-      itemCount: widget.requests.length,
-      itemBuilder: (_, i) {
-        final r = widget.requests[i];
-        final userId = r['user_id']?.toString() ?? '';
-        final name = r['display_name']?.toString() ?? 'User';
-        final avatar = r['avatar_key']?.toString() ?? '';
-        return ListTile(
-          leading: CircleAvatar(
-            backgroundImage: avatar.isNotEmpty
-                ? NetworkImage(avatar)
-                : null,
-            child: avatar.isNotEmpty
-                ? null
-                : const Icon(Icons.person_rounded),
-          ),
-          title: Text(name),
-          subtitle: Text(userId),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextButton(
-                onPressed: () => widget.onResolve(userId, 'reject'),
-                child: const Text('Reject'),
-              ),
-              FilledButton(
-                onPressed: () => widget.onResolve(userId, 'approve'),
-                child: const Text('Approve'),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-// Lucky Number MULTIPLAYER game panel (VybeD design, 2026-12-04).
-// SMALL, semi-transparent, in the middle of the screen (his order:
-// "bada nhi hoga chota hi hoga"). 10 small seats; tap a seat ->
-// Join/Cancel; Join -> DP shows on that seat. Live countdown seconds.
-// Creator sees Cancel (left) + Start (right); Start is GRAY until 2
-// join, GREEN when 2+ join. After start the join option is removed
-// at once; the panel shows only name + number (in front of the name),
-// serial wise; tied players see "same number try again" (also in
-// chat); removed players show "removed" in front of their name.
-class _LuckyGamePanel extends StatefulWidget {
-  const _LuckyGamePanel({required this.state});
-
-  final _RoomScreenState state;
-
-  @override
-  State<_LuckyGamePanel> createState() => _LuckyGamePanelState();
-}
-
-class _LuckyGamePanelState extends State<_LuckyGamePanel> {
-  Timer? _pollTimer;
-  Timer? _tickTimer;
-  var _busy = false;
-  // Last tie round announced in chat (so "same number try again"
-  // is posted once per round, in the panel AND in the chat area).
-  var _lastTieRound = 0;
-
-  _RoomScreenState get _s => widget.state;
-
-  @override
-  void initState() {
-    super.initState();
-    _pollTimer = Timer.periodic(const Duration(seconds: 2), (_) => _refresh());
-    _tickTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
-    _refresh();
-  }
-
-  @override
-  void dispose() {
-    _pollTimer?.cancel();
-    _tickTimer?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _refresh() async {
-    final current =
-        await _s.widget.state.backend.getLuckyGame(roomId: _s.widget.room.id);
-    if (!mounted) return;
-    final game = current?['game'] as Map<String, dynamic>?;
-    _s.setState(() => _s.luckyGame = game);
-    if (mounted) setState(() {});
-    if (game != null && game['status'] == 'finished') {
-      _pollTimer?.cancel();
-    }
-    // Tie: "same number try again" goes to the chat area too
-    // (once per round), tagging the tied players by name.
-    if (game != null && game['status'] == 'drawing') {
-      final round = int.tryParse(game['round']?.toString() ?? '') ?? 1;
-      final players = (game['players'] as List? ?? []).whereType<Map<String, dynamic>>().toList();
-      final drawn = players.where((p) => p['status'] == 'drawn' && p['drawn_number'] != null).toList();
-      if (drawn.isNotEmpty && round > 1 && round != _lastTieRound) {
-        _lastTieRound = round;
-        final maxNum = drawn.map((p) => int.tryParse(p['drawn_number']?.toString() ?? '') ?? 0).reduce((a, b) => a > b ? a : b);
-        final tiedNames = drawn.where((p) => (int.tryParse(p['drawn_number']?.toString() ?? '') ?? 0) == maxNum).map((p) => p['display_name']?.toString() ?? 'User').join(', ');
-        _s.setState(() => _s.chat.add(<String, dynamic>{
-              'user_id': _s.widget.state.userId,
-              'display_name': _s.widget.state.displayName,
-              'text': '$tiedNames — same number try again',
-              'is_lucky_number': true,
-              'lucky_number': maxNum,
-              'avatar_key': _s.widget.state.avatarKey,
-              'active_vip_level': _s.widget.state.vipLevel,
-            }));
-        _s._scrollChatToLatest();
-      }
-    }
-  }
-
-  Map<String, dynamic>? get _game => _s.luckyGame;
-  List<Map<String, dynamic>> get _players {
-    final raw = _game?['players'] as List? ?? [];
-    return raw.whereType<Map<String, dynamic>>().toList();
-  }
-
-  bool get _isCreator =>
-      _game?['creator_user_id']?.toString() == _s.widget.state.userId;
-  bool get _isJoining => _game?['status'] == 'joining';
-  bool get _isDrawing => _game?['status'] == 'drawing';
-  bool get _isFinished => _game?['status'] == 'finished';
-  bool get _iJoined =>
-      _players.any((p) => p['user_id']?.toString() == _s.widget.state.userId);
-  Map<String, dynamic>? get _me {
-    for (final p in _players) {
-      if (p['user_id']?.toString() == _s.widget.state.userId) return p;
-    }
-    return null;
-  }
-
-  int _secondsLeft() {
-    final game = _game;
-    if (game == null) return 0;
-    final nowMs = DateTime.now().millisecondsSinceEpoch;
-    if (_isJoining) {
-      final deadline = int.tryParse(game['join_deadline_at']?.toString() ?? '') ?? 0;
-      return ((deadline - nowMs) / 1000).ceil().clamp(0, 60);
-    }
-    if (_isDrawing) {
-      final deadline = int.tryParse(game['draw_deadline_at']?.toString() ?? '') ?? 0;
-      return ((deadline - nowMs) / 1000).ceil().clamp(0, 120);
-    }
-    return 0;
-  }
-
-  String _priceLabel(int price) {
-    if (price <= 0) return 'Free';
-    if (price >= 100000) return '🪙 ${price ~/ 100000}lc';
-    return '🪙 ${price ~/ 1000}k';
-  }
-
-  Future<void> _joinSeat(int seatIndex) async {
-    if (_busy || _game == null) return;
-    final price = int.tryParse(_game!['price']?.toString() ?? '') ?? 0;
-    if (price > 0 && _s.widget.state.coins < price) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Not enough coins to join.')),
-      );
-      return;
-    }
-    setState(() => _busy = true);
-    final result = await _s.widget.state.backend.joinLuckyGame(
-      roomId: _s.widget.room.id,
-      gameId: _game!['id'].toString(),
-      seatIndex: seatIndex,
-    );
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (result?['ok'] != true) {
-      final reason = result?['error']?.toString().replaceAll('_', ' ') ??
-          'Could not join.';
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(reason)));
-      return;
-    }
-    await _refresh();
-  }
-
-  Future<void> _startGame() async {
-    if (_busy || _game == null || !_isCreator) return;
-    setState(() => _busy = true);
-    final result = await _s.widget.state.backend.startLuckyGame(
-      roomId: _s.widget.room.id,
-      gameId: _game!['id'].toString(),
-    );
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (result?['ok'] != true) {
-      final reason = result?['error']?.toString().replaceAll('_', ' ') ??
-          'Could not start the game.';
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(reason)));
-      return;
-    }
-    await _s.widget.state.refreshWallet();
-    await _refresh();
-  }
-
-  Future<void> _cancelGame() async {
-    if (_busy || _game == null || !_isCreator) return;
-    setState(() => _busy = true);
-    final result = await _s.widget.state.backend.cancelLuckyGame(
-      roomId: _s.widget.room.id,
-      gameId: _game!['id'].toString(),
-    );
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (result?['ok'] == true) {
-      _s.setState(() => _s.luckyGame = null);
-      Navigator.of(context).pop();
-    }
-  }
-
-  Future<void> _drawNumber() async {
-    if (_busy || _game == null) return;
-    setState(() => _busy = true);
-    final result = await _s.widget.state.backend.drawLuckyGame(
-      roomId: _s.widget.room.id,
-      gameId: _game!['id'].toString(),
-    );
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (result?['ok'] != true) {
-      final reason = result?['error']?.toString().replaceAll('_', ' ') ??
-          'Could not draw.';
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(reason)));
-      return;
-    }
-    final number = result?['number'];
-    if (number != null) {
-      _s.setState(() => _s.chat.add(<String, dynamic>{
-            'user_id': _s.widget.state.userId,
-            'display_name': _s.widget.state.displayName,
-            'text': 'Lucky number $number',
-            'is_lucky_number': true,
-            'lucky_number': number,
-            'avatar_key': _s.widget.state.avatarKey,
-            'active_vip_level': _s.widget.state.vipLevel,
-          }));
-      _s._scrollChatToLatest();
-    }
-    await _refresh();
-  }
-
-  void _onSeatTap(int seatIndex) {
-    if (!_isJoining || _game == null) return;
-    final occupant = _players.firstWhere(
-      (p) => (p['seat_index'] as int?) == seatIndex,
-      orElse: () => <String, dynamic>{},
-    );
-    if (occupant.isNotEmpty) return;
-    if (_iJoined) return;
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Join Lucky Number?'),
-        content: Text(
-          'Seat ${seatIndex + 1} — entry ${_priceLabel(int.tryParse(_game!['price']?.toString() ?? '') ?? 0)}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              _joinSeat(seatIndex);
-            },
-            child: const Text('Join'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final game = _game;
-    if (game == null) {
-      return const SizedBox.shrink();
-    }
-    final price = int.tryParse(game['price']?.toString() ?? '') ?? 0;
-    final seconds = _secondsLeft();
-    final joinedCount =
-        _players.where((p) => p['status'] != 'removed').length;
-    final canStart = joinedCount >= 2;
-    final me = _me;
-    final myDrawn = me != null && me['status'] == 'drawn';
-    // Tied players (same highest number) see "same number try again".
-    final drawn = _players
-        .where((p) => p['status'] == 'drawn' && p['drawn_number'] != null)
-        .toList();
-    var tied = false;
-    if (drawn.isNotEmpty) {
-      final maxNum = drawn
-          .map((p) => int.tryParse(p['drawn_number']?.toString() ?? '') ?? 0)
-          .reduce((a, b) => a > b ? a : b);
-      final top =
-          drawn.where((p) => (int.tryParse(p['drawn_number']?.toString() ?? '') ?? 0) == maxNum).length;
-      tied = top > 1 && _isDrawing;
-    }
-    final winnerId = game['winner_user_id']?.toString();
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A1025).withValues(alpha: .82),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white24),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              const Text(
-                'Lucky Number',
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF7B61FF),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  _priceLabel(price),
-                  style: const TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.w800),
-                ),
-              ),
-              const Spacer(),
-              // Live countdown seconds, ticking in the panel.
-              if (!_isFinished)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: .4),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    '${seconds}s',
-                    style: const TextStyle(
-                        color: Colors.white, fontWeight: FontWeight.w800),
-                  ),
-                ),
-              IconButton(
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close_rounded, color: Colors.white),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          // 10 small seats (2 rows of 5). Join option is removed at
-          // once when the game starts.
-          if (_isJoining)
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 5,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-              ),
-              itemCount: 10,
-              itemBuilder: (_, i) {
-                final occupant = _players.firstWhere(
-                  (p) => (p['seat_index'] as int?) == i,
-                  orElse: () => <String, dynamic>{},
-                );
-                final taken = occupant.isNotEmpty;
-                final avatarKey = taken
-                    ? (occupant['avatar_key']?.toString() ?? '')
-                    : '';
-                return GestureDetector(
-                  onTap: () => _onSeatTap(i),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: taken
-                          ? const Color(0xFF7B61FF).withValues(alpha: .5)
-                          : Colors.white.withValues(alpha: .08),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: taken
-                            ? const Color(0xFFFFD76A)
-                            : Colors.white24,
-                      ),
-                    ),
-                    child: taken
-                        ? (avatarKey.isNotEmpty
-                            ? ClipRRect(
-                                borderRadius: BorderRadius.circular(10),
-                                child: Image.network(
-                                  _s.widget.state.backend.fileUrl(avatarKey),
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => const Icon(
-                                      Icons.person_rounded,
-                                      color: Colors.white),
-                                ),
-                              )
-                            : const Icon(Icons.person_rounded,
-                                color: Colors.white))
-                        : const Icon(Icons.add_rounded, color: Colors.white54),
-                  ),
-                );
-              },
-            ),
-          // After start: only name + number, in front of the name,
-          // serial wise. Removed players show "removed".
-          if (!_isJoining)
-            ..._players.map((p) {
-              final name = p['display_name']?.toString() ?? 'User';
-              final status = p['status']?.toString() ?? '';
-              final number = p['drawn_number'];
-              final isWinner =
-                  winnerId != null && winnerId == p['user_id']?.toString();
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Row(
-                  children: [
-                    if (number != null)
-                      Text(
-                        '$number',
-                        style: const TextStyle(
-                            color: Color(0xFFFFD76A),
-                            fontWeight: FontWeight.w900),
-                      ),
-                    if (number != null) const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        name,
-                        style: const TextStyle(
-                            color: Colors.white, fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    if (status == 'removed')
-                      const Text('removed',
-                          style: TextStyle(
-                              color: Colors.redAccent,
-                              fontWeight: FontWeight.w800)),
-                    if (isWinner)
-                      const Text('Winner',
-                          style: TextStyle(
-                              color: Color(0xFFFFD76A),
-                              fontWeight: FontWeight.w900)),
-                  ],
-                ),
-              );
-            }),
-          if (tied)
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text(
-                'same number try again',
-                style: TextStyle(
-                    color: Color(0xFFFFD76A), fontWeight: FontWeight.w800),
-              ),
-            ),
-          const SizedBox(height: 12),
-          // Creator: Cancel (left) + Start (right). Start is GRAY
-          // until 2 join, GREEN when 2+ join.
-          if (_isJoining && _isCreator)
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: _busy ? null : _cancelGame,
-                    child: const Text('Cancel'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: (_busy || !canStart) ? null : _startGame,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: canStart
-                          ? const Color(0xFF43A047)
-                          : Colors.grey,
-                    ),
-                    child: const Text('Start'),
-                  ),
-                ),
-              ],
-            ),
-          // Participant: draw your number during the 120s window.
-          if (_isDrawing && _iJoined && !myDrawn)
-            FilledButton(
-              onPressed: _busy ? null : _drawNumber,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
-                backgroundColor: const Color(0xFF7B61FF),
-              ),
-              child: const Text('Draw your number'),
-            ),
-          if (_isDrawing && _iJoined && myDrawn)
-            const Text(
-              'You drew. Waiting for others...',
-              style: TextStyle(color: Colors.white70),
-            ),
-          if (_isFinished && winnerId != null)
-            Text(
-              'Winner: ${_players.firstWhere((p) => p['user_id']?.toString() == winnerId, orElse: () => <String, dynamic>{})['display_name'] ?? ''}',
-              style: const TextStyle(
-                  color: Color(0xFFFFD76A), fontWeight: FontWeight.w900),
-            ),
-        ],
-      ),
-    );
-  }
-}
 
 class _LiveMicWaves extends StatefulWidget {
   const _LiveMicWaves({

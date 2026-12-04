@@ -415,94 +415,12 @@ class BackendApi {
         'user_id': userId,
       });
 
-  // Room BGM broadcast (VybeD, 2026-12-04). The Worker only shares the
-  // "now playing" metadata; songs stay LOCAL on each phone (never
-  // uploaded, never in R2). Broadcast a song (seat users only), get
-  // the room's now-playing state, stop the broadcast.
-  Future<Map<String, dynamic>?> getRoomBgm({required String roomId}) =>
-      _json('GET', '/api/rooms/${Uri.encodeComponent(roomId)}/bgm');
-
-  Future<Map<String, dynamic>?> broadcastRoomBgm({
-    required String roomId,
-    required String songTitle,
-    required String singer,
-  }) =>
-      _json(
-        'POST',
-        '/api/rooms/${Uri.encodeComponent(roomId)}/bgm',
-        body: <String, dynamic>{'song_title': songTitle, 'singer': singer},
-      );
-
-  Future<Map<String, dynamic>?> stopRoomBgm({required String roomId}) =>
-      _json(
-        'POST',
-        '/api/rooms/${Uri.encodeComponent(roomId)}/bgm/stop',
-      );
-
-  // Lucky Number MULTIPLAYER game (VybeD design, 2026-12-04).
-  // Create (owner/admin), get current game, join a seat, cancel,
-  // start (wallet re-check + cut coins), draw your number.
-  Future<Map<String, dynamic>?> createLuckyGame({
-    required String roomId,
-    required int price,
-    required String range,
-  }) =>
-      _json(
-        'POST',
-        '/api/rooms/${Uri.encodeComponent(roomId)}/lucky-game',
-        body: <String, dynamic>{'price': price, 'range': range},
-      );
-
-  Future<Map<String, dynamic>?> getLuckyGame({required String roomId}) =>
-      _json('GET', '/api/rooms/${Uri.encodeComponent(roomId)}/lucky-game');
-
-  Future<Map<String, dynamic>?> joinLuckyGame({
-    required String roomId,
-    required String gameId,
-    required int seatIndex,
-  }) =>
-      _json(
-        'POST',
-        '/api/rooms/${Uri.encodeComponent(roomId)}/lucky-game/${Uri.encodeComponent(gameId)}/join',
-        body: <String, dynamic>{'seat_index': seatIndex},
-      );
-
-  Future<Map<String, dynamic>?> cancelLuckyGame({
-    required String roomId,
-    required String gameId,
-  }) =>
-      _json(
-        'POST',
-        '/api/rooms/${Uri.encodeComponent(roomId)}/lucky-game/${Uri.encodeComponent(gameId)}/cancel',
-      );
-
-  Future<Map<String, dynamic>?> startLuckyGame({
-    required String roomId,
-    required String gameId,
-  }) =>
-      _json(
-        'POST',
-        '/api/rooms/${Uri.encodeComponent(roomId)}/lucky-game/${Uri.encodeComponent(gameId)}/start',
-      );
-
-  Future<Map<String, dynamic>?> drawLuckyGame({
-    required String roomId,
-    required String gameId,
-  }) =>
-      _json(
-        'POST',
-        '/api/rooms/${Uri.encodeComponent(roomId)}/lucky-game/${Uri.encodeComponent(gameId)}/draw',
-      );
-
   Future<Map<String, dynamic>?> drawRoomLuckyNumber({
     required String roomId,
-    int price = 0,
-    String range = '10-99',
   }) =>
       _json(
         'POST',
         '/api/rooms/${Uri.encodeComponent(roomId)}/lucky-number',
-        body: <String, dynamic>{'price': price, 'range': range},
       );
 
   Future<List<Map<String, dynamic>>> activeBanners() async {
@@ -979,70 +897,6 @@ class BackendApi {
     );
     return value?['ok'] == true;
   }
-
-  /// Room join mode (Saaky Membership Center): 'direct' (users join
-  /// directly), 'approval' (join needs owner/admin approval) or
-  /// 'prohibit' (nobody new can join).
-  Future<String> roomJoinMode({required String roomId}) async {
-    final value = await _json(
-      'GET',
-      '/api/rooms/${Uri.encodeComponent(roomId)}/join-mode',
-    );
-    return value?['join_mode']?.toString() ?? 'direct';
-  }
-
-  Future<bool> setRoomJoinMode({
-    required String roomId,
-    required String joinMode,
-  }) async {
-    final value = await _json(
-      'POST',
-      '/api/rooms/${Uri.encodeComponent(roomId)}/join-mode',
-      body: <String, dynamic>{'join_mode': joinMode},
-    );
-    return value?['ok'] == true;
-  }
-
-  Future<List<Map<String, dynamic>>> roomJoinRequests({
-    required String roomId,
-  }) async {
-    final value = await _json(
-      'GET',
-      '/api/rooms/${Uri.encodeComponent(roomId)}/join-requests',
-    );
-    final rows = value?['requests'];
-    if (rows is! List) return const <Map<String, dynamic>>[];
-    return rows
-        .whereType<Map>()
-        .map((row) => Map<String, dynamic>.from(row))
-        .toList(growable: false);
-  }
-
-  Future<bool> resolveJoinRequest({
-    required String roomId,
-    required String targetUserId,
-    required String action,
-  }) async {
-    final value = await _json(
-      'POST',
-      '/api/rooms/${Uri.encodeComponent(roomId)}/join-requests/${Uri.encodeComponent(targetUserId)}/resolve',
-      body: <String, dynamic>{'action': action},
-    );
-    return value?['ok'] == true;
-  }
-
-  /// Room onboarding reward claim (Saaky-style): 'room_name' (+10800
-  /// coins, once) or 'announcement' (+16200 coins, once, announcement
-  /// must be >= 20 words). Owner only.
-  Future<Map<String, dynamic>?> claimRoomReward({
-    required String roomId,
-    required String type,
-  }) =>
-      _json(
-        'POST',
-        '/api/rooms/${Uri.encodeComponent(roomId)}/claim-reward',
-        body: <String, dynamic>{'type': type},
-      );
 
   Future<bool> reportRoom({
     required String roomId,
