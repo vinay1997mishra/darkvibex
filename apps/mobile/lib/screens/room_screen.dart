@@ -12579,29 +12579,29 @@ class _RoomScreenState extends State<RoomScreen>
               left: 0,
               right: 0,
               bottom: 0,
-              height: MediaQuery.sizeOf(context).height * 0.60,
+              height: MediaQuery.sizeOf(context).height * 0.75,
               child: Container(
                 decoration: const BoxDecoration(
                   color: Colors.transparent,
                   borderRadius:
                       BorderRadius.vertical(top: Radius.circular(18)),
                 ),
-                child: Column(
+                child: Stack(
                   children: [
-                    Row(
-                      children: [
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            H5Urls.titleFor(_overlayGamePage!),
-                            style: const TextStyle(
-                              color: TinniPalette.cream,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 16,
-                            ),
-                          ),
+                    H5WebView(
+                      key: ValueKey(_overlayGamePage),
+                      page: _overlayGamePage!,
+                      state: widget.state,
+                    ),
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.55),
+                          shape: BoxShape.circle,
                         ),
-                        IconButton(
+                        child: IconButton(
                           onPressed: () =>
                               setState(() => _overlayGamePage = null),
                           icon: const Icon(
@@ -12610,13 +12610,6 @@ class _RoomScreenState extends State<RoomScreen>
                           ),
                           tooltip: 'Close game',
                         ),
-                      ],
-                    ),
-                    Expanded(
-                      child: H5WebView(
-                        key: ValueKey(_overlayGamePage),
-                        page: _overlayGamePage!,
-                        state: widget.state,
                       ),
                     ),
                   ],
