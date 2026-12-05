@@ -160,7 +160,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('room admin shows a blue shield, no "Room Admin" text, and '
+  testWidgets('room admin shows a blue person, no "Room Admin" text, and '
       'the VIP tag appears once as gold text (Vinay, 2026-11-23)',
       (tester) async {
     await tester.pumpWidget(
@@ -199,11 +199,16 @@ void main() {
     );
 
     expect(find.text('Room Admin'), findsNothing);
-    expect(find.byIcon(Icons.shield_rounded), findsOneWidget);
-    expect(
-      tester.widget<Icon>(find.byIcon(Icons.shield_rounded)).color,
-      const Color(0xFF73CFFF),
+    // Admin mark = blue person (14px, 0xFF73CFFF). Avatar fallback bhi
+    // person icon hai (18px, white70), isliye sirf neele wale ko dhoondho.
+    final adminMark = find.byWidgetPredicate(
+      (w) =>
+          w is Icon &&
+          w.icon == Icons.person_rounded &&
+          w.color == const Color(0xFF73CFFF),
     );
+    expect(adminMark, findsOneWidget);
+    expect(tester.widget<Icon>(adminMark).size, 14);
     // Gold "VIP 9" text next to the name only — the "VIP 9" tag and the
     // "VIP" medal are filtered out, so there is no duplicate.
     expect(find.text('VIP 9'), findsOneWidget);

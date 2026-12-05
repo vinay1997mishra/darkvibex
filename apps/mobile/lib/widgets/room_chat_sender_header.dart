@@ -238,7 +238,8 @@ class RoomChatSenderHeader extends StatelessWidget {
     final name = displayName.trim().isEmpty ? 'User' : displayName.trim();
     // Role badges are icons in the name row, not text chips (Vinay,
     // 2026-11-23): the room owner gets a red house, a room admin a blue
-    // shield, and neither shows its name as text.
+    // person (Mr. Wrong, 2026-12-05: blue colour ka 👤), and neither
+    // shows its name as text.
     final isRoomOwner =
         tags.any((tag) => tag['id']?.toString() == 'room-owner');
     final isRoomAdmin =
@@ -290,6 +291,27 @@ class RoomChatSenderHeader extends StatelessWidget {
             children: [
               _avatar(),
               const SizedBox(width: 6),
+              // Room owner: red house right after the DP, before the
+              // name (Mr. Wrong, 2026-12-05).
+              if (isRoomOwner) ...<Widget>[
+                const Icon(
+                  Icons.home_rounded,
+                  color: Colors.red,
+                  size: 14,
+                ),
+                const SizedBox(width: 4),
+              ],
+              // Room admin: blue person right after the DP, before the
+              // name too (Mr. Wrong, 2026-12-05: admin ID par bhi room
+              // ke andar aise hi dikhega, name se pehle).
+              if (isRoomAdmin) ...<Widget>[
+                const Icon(
+                  Icons.person_rounded,
+                  color: Color(0xFF73CFFF),
+                  size: 14,
+                ),
+                const SizedBox(width: 4),
+              ],
               Expanded(
                 child: VipNameText(
                   name: name,
@@ -310,24 +332,6 @@ class RoomChatSenderHeader extends StatelessWidget {
               if (vipLevel >= 1) ...<Widget>[
                 const SizedBox(width: 4),
                 VipTagImage(vipLevel: vipLevel, fontSize: 11),
-              ],
-              // Room owner: a red house, no "Room Owner" text.
-              if (isRoomOwner) ...<Widget>[
-                const SizedBox(width: 4),
-                const Icon(
-                  Icons.home_rounded,
-                  color: Colors.red,
-                  size: 14,
-                ),
-              ],
-              // Room admin: a blue shield, no "admin" text.
-              if (isRoomAdmin) ...<Widget>[
-                const SizedBox(width: 4),
-                const Icon(
-                  Icons.shield_rounded,
-                  color: Color(0xFF73CFFF),
-                  size: 14,
-                ),
               ],
               // Wealth tag: gold $ + dollar level, 3D + glow, colour
               // every 10 levels (Vinay, 2026-11-23). WealthTag renders
