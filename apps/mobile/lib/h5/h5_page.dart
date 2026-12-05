@@ -83,10 +83,10 @@ class H5WebView extends StatefulWidget {
   final AppState? state;
 
   @override
-  State<H5WebView> createState() => _H5WebViewState();
+  State<H5WebView> createState() => H5WebViewState();
 }
 
-class _H5WebViewState extends State<H5WebView> {
+class H5WebViewState extends State<H5WebView> {
   late final WebViewController _controller;
   bool _failed = false;
 
@@ -148,6 +148,19 @@ class _H5WebViewState extends State<H5WebView> {
     if (!mounted) return;
     final String payload = jsonEncode(result);
     _controller.runJavaScript('window.__dvxStoreResult && window.__dvxStoreResult($payload);');
+  }
+
+  /// Push a live event into the page (Mr. Wrong, 2026-12-05). The page
+  /// defines window.__dvxLiveEvent to handle it; if it does not, the
+  /// call is a no-op. Used for game results on the game channel.
+  void pushLiveEvent(Map<String, dynamic> event) {
+    if (!mounted) return;
+    final String payload = jsonEncode(event);
+    unawaited(
+      _controller.runJavaScript(
+        'window.__dvxLiveEvent && window.__dvxLiveEvent($payload);',
+      ),
+    );
   }
 
   Future<void> _handleStoreMessage(String raw) async {

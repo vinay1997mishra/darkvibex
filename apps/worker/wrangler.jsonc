@@ -18,6 +18,24 @@
       "database_id": "008b5aec-c32e-4264-b8da-0c84a7ab3366"
     }
   ],
+  // Live (WebSocket) — Mr. Wrong, 2026-12-05: room messages, DM,
+  // games, DP, name — everything live. One Durable Object per channel
+  // (room:<roomId>, user:<userId>, game:<gameKey>). SQLite-backed so it
+  // runs on the Workers Free plan (100k requests/day, 13k GB-s/day).
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "LIVE",
+        "class_name": "LiveChannel"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["LiveChannel"]
+    }
+  ],
   "r2_buckets": [
     {
       "binding": "FILES",

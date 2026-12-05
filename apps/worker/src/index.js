@@ -154,6 +154,116 @@ const json = (data, init = {}) =>
     },
   });
 
+// Live (WebSocket) — Mr. Wrong, 2026-12-05: room messages, DM, games,
+// DP, name — everything live. One Durable Object per channel
+// (room:<roomId>, user:<userId>, game:<gameKey>). Sending still goes
+// through the normal HTTP endpoints (all validation + D1 writes stay
+// there); after a successful write the endpoint calls broadcastLive and
+// the object fans the event out to every connected socket. Best-effort:
+// a failed broadcast never breaks the HTTP response.
+async function broadcastLive(env, channel, payload) {
+  try {
+    if (!env.LIVE) return;
+    const stub = env.LIVE.get(env.LIVE.idFromName(channel));
+    await stub.fetch(new Request("https://live/broadcast", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    }));
+  } catch (_) {
+    // Live is best-effort; the 3s poll still delivers the event.
+  }
+}
+
+// Broadcast a profile/cosmetic change to every room the user is in
+// plus their own user channel, so DP, name, frame, bubble and entry
+// effect all update live everywhere (Mr. Wrong, 2026-12-05).
+async function broadcastProfileChanged(env, db, userId, payload) {
+  try {
+    const rooms = await db.prepare(
+      "SELECT DISTINCT room_id FROM room_members WHERE user_id = ?"
+    ).bind(userId).all();
+    const event = { ...payload, user_id: userId };
+    await broadcastLive(env, `user:${userId}`, event);
+    for (const row of rooms.results ?? []) {
+      const roomId = String(row.room_id ?? "").trim();
+      if (roomId) await broadcastLive(env, `room:${roomId}`, event);
+    }
+  } catch (_) {
+    // Live is best-effort; the 3s poll still delivers the change.
+  }
+}
+
+// Live channel (Durable Object, SQLite-backed — free plan). Clients
+// connect with ?token=<session JWT>; the object verifies the session,
+// then holds the socket with the Hibernation API so idle connections
+// do not burn duration. The main Worker sends events via POST
+// /broadcast; the object fans them out to every connected socket.
+export class LiveChannel {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (request.headers.get("Upgrade") === "websocket") {
+      const token = url.searchParams.get("token") ?? "";
+      try {
+        const session = await verifySessionToken(token, String(this.env.SESSION_SECRET ?? ""));
+        if (!session?.sub) return new Response("unauthorized", { status: 401 });
+        const pair = new WebSocketPair();
+        const [client, server] = Object.values(pair);
+        this.state.acceptWebSocket(server, [String(session.sub)]);
+        return new Response(null, { status: 101, webSocket: client });
+      } catch (_) {
+        return new Response("unauthorized", { status: 401 });
+      }
+    }
+    if (url.pathname === "/broadcast" && request.method === "POST") {
+      let payload;
+      try {
+        payload = await request.json();
+      } catch (_) {
+        return json({ ok: false, error: "bad_json" }, { status: 400 });
+      }
+      const message = JSON.stringify(payload);
+      let sent = 0;
+      for (const ws of this.state.getWebSockets()) {
+        try {
+          ws.send(message);
+          sent += 1;
+        } catch (_) {
+          // Dead socket; hibernation drops it on its own.
+        }
+      }
+      return json({ ok: true, sent });
+    }
+    return new Response("not found", { status: 404 });
+  }
+
+  async webSocketMessage(ws, message) {
+    // Clients send through the HTTP endpoints, not the socket; a
+    // message here is a ping — answer it so the connection stays alive.
+    try {
+      const data = JSON.parse(String(message));
+      if (data && data.type === "ping") ws.send(JSON.stringify({ type: "pong" }));
+    } catch (_) {
+      // Ignore non-JSON frames.
+    }
+  }
+
+  async webSocketClose(_ws, _code, _reason, _wasClean) {
+    // Hibernation tracks the socket; nothing to clean up.
+  }
+
+  async webSocketError(ws, _error) {
+    try {
+      ws.close(1011, "error");
+    } catch (_) {}
+  }
+}
+
 
 async function decorateRoomChatProfileMetadata(db, messages) {
   const userIds = [...new Set(
@@ -2632,7 +2742,10 @@ async function loadRoomMessagesState(db, roomId, viewerId) {
     (rows.results ?? []).reverse(),
   );
   const messages = await decorateMessagesWithVipChatBox(db, messagesWithProfiles);
-  return { ok: true, messages };
+  // The clear timestamps let the app notice a fresh owner/admin clear
+  // and wipe its local cache too (Mr. Wrong, 2026-12-05): without
+  // them the local cache would put the cleared messages right back.
+  return { ok: true, messages, owner_cleared_at: ownerClearedAt, admin_cleared_at: adminClearedAt };
 }
 
 async function loadRoomControlsState(db, roomId, actorId) {
@@ -4402,6 +4515,9 @@ async function settleFruitPartyRound(db, roundId) {
   await db.prepare(
     "DELETE FROM fruit_party_bets WHERE round_id<?"
   ).bind(roundId - 120).run();
+  // Live (Mr. Wrong, 2026-12-05): a freshly settled round returns its
+  // result so the caller can broadcast it to the game channel.
+  return { round_id: roundId, fruit_key: winner.key, top_winners: topWinners, payouts: [...payouts.entries()].map(([user_id, amount]) => ({ user_id, amount: Number(amount) })) };
 }
 
 async function syncFruitParty(db, ts = now()) {
@@ -4410,9 +4526,12 @@ async function syncFruitParty(db, ts = now()) {
   const eligible =
     ts >= fruitPartyBetEnd(currentRound) ? currentRound : currentRound - 1;
   const start = Math.max(0, eligible - 7);
+  const settled = [];
   for (let round = start; round <= eligible; round++) {
-    await settleFruitPartyRound(db, round);
+    const result = await settleFruitPartyRound(db, round);
+    if (result) settled.push(result);
   }
+  return settled;
 }
 
 // Girls Party (fruit-party) state, split into separate calls (no combined
@@ -4429,8 +4548,9 @@ async function fruitPartyRoundState(db, ts = now()) {
   // used to 500 and show "Game unavailable · Retry" forever. The round
   // itself is time-derived, so it still renders; the next tick / bet
   // retries the settle. Bet acceptance keeps its own strict sync.
+  let settled = [];
   try {
-    await syncFruitParty(db, ts);
+    settled = await syncFruitParty(db, ts);
   } catch (_) {}
   const roundId = fruitPartyRoundId(ts);
   const betEnd = fruitPartyBetEnd(roundId);
@@ -4442,6 +4562,9 @@ async function fruitPartyRoundState(db, ts = now()) {
   return {
     ok: true,
     server_time: ts,
+    // Live (Mr. Wrong, 2026-12-05): rounds settled by this read, so the
+    // endpoint can broadcast their results to the game channel.
+    settled,
     round: {
       round_id: roundId,
       round_start: fruitPartyRoundStart(roundId),
@@ -4741,6 +4864,9 @@ async function settleGreedyGirlRound(db, roundId) {
   await db.prepare(
     "DELETE FROM greedy_girl_bets WHERE round_id<?"
   ).bind(roundId - 120).run();
+  // Live (Mr. Wrong, 2026-12-05): a freshly settled round returns its
+  // result so the caller can broadcast it to the game channel.
+  return { round_id: roundId, food_key: winner.key, top_winners: topWinners, payouts: [...payouts.entries()].map(([user_id, amount]) => ({ user_id, amount: Number(amount) })) };
 }
 
 async function syncGreedyGirl(db, ts = now()) {
@@ -4749,9 +4875,12 @@ async function syncGreedyGirl(db, ts = now()) {
   const eligible =
     ts >= greedyGirlBetEnd(currentRound) ? currentRound : currentRound - 1;
   const start = Math.max(0, eligible - 7);
+  const settled = [];
   for (let round = start; round <= eligible; round++) {
-    await settleGreedyGirlRound(db, round);
+    const result = await settleGreedyGirlRound(db, round);
+    if (result) settled.push(result);
   }
+  return settled;
 }
 
 // Greedy Girl state, split into separate calls (no combined game-state
@@ -4766,8 +4895,9 @@ async function greedyGirlRoundState(db, ts = now()) {
   // 2026-11-23: same as fruitPartyRoundState — the round read must
   // survive a settlement failure so the game still opens; the next
   // tick / bet retries the settle. Bet acceptance keeps strict sync.
+  let settled = [];
   try {
-    await syncGreedyGirl(db, ts);
+    settled = await syncGreedyGirl(db, ts);
   } catch (_) {}
   const roundId = greedyGirlRoundId(ts);
   const betEnd = greedyGirlBetEnd(roundId);
@@ -4779,6 +4909,9 @@ async function greedyGirlRoundState(db, ts = now()) {
   return {
     ok: true,
     server_time: ts,
+    // Live (Mr. Wrong, 2026-12-05): rounds settled by this read, so the
+    // endpoint can broadcast their results to the game channel.
+    settled,
     round: {
       round_id: roundId,
       round_start: greedyGirlRoundStart(roundId),
@@ -5551,6 +5684,13 @@ async function handleApi(request, env, url) {
     if (oldKey && oldKey !== assetKey && env.FILES) {
       try { await env.FILES.delete(oldKey); } catch (_) {}
     }
+    // Live (Mr. Wrong, 2026-12-05): cover/photo change shows live in
+    // every room the user is in.
+    await broadcastProfileChanged(env, db, actorId, {
+      type: "profile_updated",
+      slot,
+      asset_key: assetKey,
+    });
     return json({ ok:true,slot,asset_key:assetKey });
   }
 
@@ -6637,6 +6777,14 @@ async function handleApi(request, env, url) {
       db.prepare(`UPDATE ${table} SET active=1 WHERE user_id=? AND item_id=? AND expires_at>?`)
         .bind(userId,itemId,now()),
     ]);
+    // Live (Mr. Wrong, 2026-12-05): frame/bubble/entry/profile-card
+    // change shows live in every room the user is in.
+    await broadcastProfileChanged(env, db, userId, {
+      type: "cosmetic_updated",
+      item_id: itemId,
+      kind: item.kind,
+      active: true,
+    });
     return json({ok:true,item_id:itemId,kind:item.kind});
   }
 
@@ -6654,6 +6802,13 @@ async function handleApi(request, env, url) {
     await db.prepare(
       `UPDATE ${table} SET active=0 WHERE user_id=? AND item_id=?`
     ).bind(userId,itemId).run();
+    // Live (Mr. Wrong, 2026-12-05): taking an item off shows live too.
+    await broadcastProfileChanged(env, db, userId, {
+      type: "cosmetic_updated",
+      item_id: itemId,
+      kind: item.kind,
+      active: false,
+    });
     return json({ok:true,item_id:itemId,kind:item.kind});
   }
 
@@ -7196,6 +7351,13 @@ async function handleApi(request, env, url) {
     const user = await db.prepare(
       "SELECT id, public_id, display_name, role, coins, diamonds, vip_level, avatar_key, date_of_birth, country_code, country_name, flag_emoji, gender, profile_setup_required, bio, age_change_count, country_change_count, gender_change_count, language FROM users WHERE id = ?"
     ).bind(userId).first();
+    // Live (Mr. Wrong, 2026-12-05): name/DP/bio change shows live in
+    // every room the user is in.
+    await broadcastProfileChanged(env, db, userId, {
+      type: "profile_updated",
+      display_name: String(user?.display_name ?? ""),
+      avatar_key: String(user?.avatar_key ?? ""),
+    });
     return json({
       ok:true,
       user,
@@ -8054,6 +8216,13 @@ async function handleApi(request, env, url) {
           await db.prepare(
             "INSERT INTO room_seat_controls(room_id,seat_index,locked,room_muted,updated_at) VALUES(?,?,?,0,?) ON CONFLICT(room_id,seat_index) DO UPDATE SET locked=excluded.locked,updated_at=excluded.updated_at"
           ).bind(roomId, seatIndex, locked, now()).run();
+          // Live (Mr. Wrong, 2026-12-05): seat lock/unlock shows live.
+          await broadcastLive(env, `room:${roomId}`, {
+            type: "seat_changed",
+            room_id: roomId,
+            seat_index: seatIndex,
+            locked: Boolean(locked),
+          });
           return json({ ok: true, seat_index: seatIndex, locked: Boolean(locked) });
         }
 
@@ -8064,6 +8233,13 @@ async function handleApi(request, env, url) {
           await db.prepare(
             "UPDATE room_members SET seat_index=NULL,mic_muted=1,updated_at=? WHERE room_id=? AND user_id=?"
           ).bind(now(), roomId, occupant.user_id).run();
+          // Live (Mr. Wrong, 2026-12-05): being taken off a seat shows live.
+          await broadcastLive(env, `room:${roomId}`, {
+            type: "seat_changed",
+            room_id: roomId,
+            user_id: String(occupant.user_id),
+            seat_index: null,
+          });
           return json({ ok: true, seat_index: seatIndex, user_id: occupant.user_id });
         }
 
@@ -8084,6 +8260,13 @@ async function handleApi(request, env, url) {
             "UPDATE room_members SET mic_muted=?,updated_at=? WHERE room_id=? AND seat_index=?"
           ).bind(muted, now(), roomId, seatIndex),
         ]);
+        // Live (Mr. Wrong, 2026-12-05): seat mute/unmute shows live.
+        await broadcastLive(env, `room:${roomId}`, {
+          type: "seat_changed",
+          room_id: roomId,
+          seat_index: seatIndex,
+          mic_muted: Boolean(muted),
+        });
         return json({ ok: true, seat_index: seatIndex, room_muted: Boolean(muted) });
       }
       if (action === "seat_invite") {
@@ -8519,6 +8702,19 @@ async function handleApi(request, env, url) {
           "INSERT INTO room_settings (room_id, announcement, theme_id, group_pk_enabled, welcome_image_key, party_mode, room_mode, seat_theme_id, lock_password_hash, lock_password_code, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(room_id) DO UPDATE SET announcement = excluded.announcement, theme_id = excluded.theme_id, group_pk_enabled = excluded.group_pk_enabled, welcome_image_key = excluded.welcome_image_key, party_mode = excluded.party_mode, room_mode = excluded.room_mode, seat_theme_id = excluded.seat_theme_id, lock_password_hash = excluded.lock_password_hash, lock_password_code = excluded.lock_password_code, updated_at = excluded.updated_at"
         ).bind(roomId, announcement, themeId, groupPkEnabled, welcomeImageKey, partyMode, roomMode, seatThemeId, lockPasswordHash, lockPasswordCode, ts),
       ]);
+      // Live (Mr. Wrong, 2026-12-05): room name, seat count, lock,
+      // theme, background — sab kuch live to everyone in the room.
+      await broadcastLive(env, `room:${roomId}`, {
+        type: "room_updated",
+        room_id: roomId,
+        name,
+        seat_count: seatCount,
+        locked,
+        theme_id: themeId,
+        party_mode: partyMode,
+        room_mode: roomMode,
+        seat_theme_id: seatThemeId,
+      });
       return json({
         ok: true,
         settings: {
@@ -8633,6 +8829,13 @@ async function handleApi(request, env, url) {
         if (env.FILES) await env.FILES.delete(oldKey);
       } catch (_) {}
     }
+    // Live (Mr. Wrong, 2026-12-05): room DP change shows live to
+    // everyone in the room.
+    await broadcastLive(env, `room:${roomId}`, {
+      type: "room_updated",
+      room_id: roomId,
+      avatar_key: imageKey,
+    });
     return json({ ok: true, avatar_key: imageKey });
   }
 
@@ -8896,6 +9099,14 @@ async function handleApi(request, env, url) {
     await db.prepare("DELETE FROM room_kick_events WHERE room_id=? AND user_id=?").bind(roomId, userId).run();
     await recordLampRoomEntry(db, roomId, userId, ts);
     const idLevelDailyExp = await awardIdLevelDaily(db, userId, "room_entry", ts);
+    // Live (Mr. Wrong, 2026-12-05): the entry effect plays for everyone
+    // in the room at once — no waiting for the next 3s poll.
+    await broadcastLive(env, `room:${roomId}`, {
+      type: "member_joined",
+      room_id: roomId,
+      user_id: userId,
+      display_name: String(body.display_name ?? "VybeD User"),
+    });
     return json({ ok: true, id_level_daily_exp: idLevelDailyExp });
   }
 
@@ -8912,6 +9123,13 @@ async function handleApi(request, env, url) {
     // was the last member, the room just closed and its chat is wiped
     // at once.
     await wipeChatOfEmptyRooms(db, env);
+    // Live (Mr. Wrong, 2026-12-05): everyone in the room sees the
+    // member leave at once.
+    await broadcastLive(env, `room:${roomId}`, {
+      type: "member_left",
+      room_id: roomId,
+      user_id: userId,
+    });
     // Exit is intentionally idempotent: if the member was already removed,
     // the client is still fully outside the room and should be allowed to close.
     return json({
@@ -8982,6 +9200,15 @@ async function handleApi(request, env, url) {
       return json({ ok: false, error: "room_membership_required" }, { status: 403 });
     }
     if (seatIndex != null) await acceptPendingLampMicInvite(db, roomId, userId, now());
+    // Live (Mr. Wrong, 2026-12-05): seat take/leave/mic change shows
+    // live to everyone in the room.
+    await broadcastLive(env, `room:${roomId}`, {
+      type: "seat_changed",
+      room_id: roomId,
+      user_id: userId,
+      seat_index: seatIndex,
+      mic_muted: Boolean(effectiveMuted),
+    });
     return json({ ok: true, seat_index: seatIndex, mic_muted: Boolean(effectiveMuted) });
   }
 
@@ -9213,6 +9440,13 @@ async function loadRoomGiftEventsState(db, roomId, viewerId, after, afterId, eve
         [outgoingEnvelope.message],
       );
       const decoratedMessage = (await decorateMessagesWithVipChatBox(db, [profiledMessage]))[0];
+      // Live (Mr. Wrong, 2026-12-05): push the message to everyone in
+      // the room at once — the 3s poll is only the fallback now.
+      await broadcastLive(env, `room:${roomId}`, {
+        type: "room_message",
+        room_id: roomId,
+        message: decoratedMessage,
+      });
       return json({
         ok: true,
         message_id: messageId,
@@ -9245,18 +9479,40 @@ async function loadRoomGiftEventsState(db, roomId, viewerId, after, afterId, eve
     await ensureRoomChatClearTable(db);
     const clearedAt = now();
     if (mod.isOwner) {
+      // Owner clear deletes the room chat from the server at once
+      // (Mr. Wrong, 2026-12-05): the messages must be gone immediately,
+      // not just hidden behind the clear timestamp.
+      await db.prepare(
+        `DELETE FROM room_message_images WHERE message_id IN (SELECT id FROM room_messages WHERE room_id = ?)`
+      ).bind(roomId).run();
+      await db.prepare(
+        `DELETE FROM room_messages WHERE room_id = ?`
+      ).bind(roomId).run();
       await db.prepare(
         `INSERT INTO room_chat_clears (room_id, owner_cleared_at, admin_cleared_at)
          VALUES (?, ?, 0)
          ON CONFLICT(room_id) DO UPDATE SET owner_cleared_at = excluded.owner_cleared_at`
       ).bind(roomId, clearedAt).run();
     } else {
+      // Admin clear hides the old chat from everyone EXCEPT the owner
+      // (Mr. Wrong, 2026-12-05): only the room owner still sees the
+      // messages — nobody else. The messages stay on the server so the
+      // owner keeps them; the clear timestamp hides them from the rest.
       await db.prepare(
         `INSERT INTO room_chat_clears (room_id, owner_cleared_at, admin_cleared_at)
          VALUES (?, 0, ?)
          ON CONFLICT(room_id) DO UPDATE SET admin_cleared_at = excluded.admin_cleared_at`
       ).bind(roomId, clearedAt).run();
     }
+    // Live (Mr. Wrong, 2026-12-05): every screen in the room clears at
+    // once — the app wipes its local cache on this event (an admin
+    // clear only wipes non-owners; the owner keeps the messages).
+    await broadcastLive(env, `room:${roomId}`, {
+      type: "chat_cleared",
+      room_id: roomId,
+      cleared_at: clearedAt,
+      by_owner: mod.isOwner,
+    });
     return json({ ok: true, cleared_at: clearedAt });
   }
 
@@ -10039,6 +10295,19 @@ async function loadRoomGiftEventsState(db, roomId, viewerId, after, afterId, eve
         error: String(error?.message ?? error),
       });
     }
+    // Live (Mr. Wrong, 2026-12-05): push the DM to the receiver at
+    // once — their user channel, so it shows without any refresh.
+    await broadcastLive(env, `user:${receiver}`, {
+      type: "dm",
+      message: {
+        id: messageId,
+        sender_user_id: sender,
+        receiver_user_id: receiver,
+        text: textValue,
+        created_at: createdAt,
+        image_key: imageKey || null,
+      },
+    });
     return json({ ok: true, message_id: messageId, image_key: imageKey || null }, { status: 201 });
   }
 
@@ -11881,6 +12150,53 @@ async function loadRoomGiftEventsState(db, roomId, viewerId, after, afterId, eve
         message: String(error?.message ?? error),
       });
     }
+    // Live (Mr. Wrong, 2026-12-05): the gift animation plays for
+    // everyone in the room the instant it is sent; the sender's coins
+    // and the receiver's diamonds update live on their own screens.
+    const giftEvent = {
+      type: "gift_sent",
+      event_id: eventId,
+      room_id: giftRoomId || null,
+      sender_user_id: sender,
+      receiver_user_id: receiver,
+      gift_id: giftId,
+      gift_name: String(gift.name ?? giftId),
+      coin_cost: comboTotal,
+      count: comboCount,
+      sender_name: String(senderRow?.display_name ?? "User"),
+      receiver_name: String(receiverRow?.display_name ?? "User"),
+      sender_vip_level: senderVipLevel,
+      lucky_multiplier: luckyMultiplier,
+      lucky_win_coins: luckyWinCoins,
+      created_at: giftCreatedAt,
+    };
+    if (giftRoomId) {
+      await broadcastLive(env, `room:${giftRoomId}`, giftEvent);
+    }
+    await broadcastLive(env, `user:${sender}`, {
+      type: "wallet_updated",
+      user_id: sender,
+      coins: Number(senderWallet?.coins ?? 0),
+    });
+    await broadcastLive(env, `user:${receiver}`, {
+      type: "wallet_updated",
+      user_id: receiver,
+      diamonds: Number(receiverWallet?.diamonds ?? 0),
+    });
+    if (!giftRoomId) {
+      // Room-less gift: the gift DM row shows live in the thread.
+      await broadcastLive(env, `user:${receiver}`, {
+        type: "dm",
+        message: {
+          id: eventId,
+          sender_user_id: sender,
+          receiver_user_id: receiver,
+          kind: "gift",
+          text: `🎁 ${[gift.emoji, gift.name ?? giftId].filter((part) => String(part ?? "").trim()).join(" ")} · ${comboTotal} coins${comboCount > 1 ? ` · x${comboCount}` : ""}`,
+          created_at: giftCreatedAt,
+        },
+      });
+    }
     return json({
       ok: true,
       event_id: eventId,
@@ -12104,7 +12420,30 @@ async function loadRoomGiftEventsState(db, roomId, viewerId, after, afterId, eve
     const userId = String(session.sub);
     await ensureUser(db, userId);
     await ensureUserAllowed(db, userId);
-    return json(await fruitPartyRoundState(db, now()));
+    const roundState = await fruitPartyRoundState(db, now());
+    // Live (Mr. Wrong, 2026-12-05): a round settled by this read has
+    // its result pushed to every player on the game channel at once,
+    // and each winner's coins update live on their own screen.
+    for (const result of roundState.settled ?? []) {
+      await broadcastLive(env, "game:fruit-party", {
+        type: "game_result",
+        game: "fruit-party",
+        round_id: result.round_id,
+        fruit_key: result.fruit_key,
+        top_winners: result.top_winners,
+      });
+      for (const payout of result.payouts ?? []) {
+        const winnerWallet = await db.prepare(
+          "SELECT coins FROM users WHERE id=? LIMIT 1"
+        ).bind(payout.user_id).first();
+        await broadcastLive(env, `user:${payout.user_id}`, {
+          type: "wallet_updated",
+          user_id: payout.user_id,
+          coins: Number(winnerWallet?.coins ?? 0),
+        });
+      }
+    }
+    return json(roundState);
   }
 
   if (url.pathname === "/api/games/fruit-party/my-bets" && request.method === "GET") {
@@ -12230,6 +12569,27 @@ async function loadRoomGiftEventsState(db, roomId, viewerId, after, afterId, eve
     try {
       await awardFamilyGameExp(db, userId, amount);
     } catch (_) {}
+    // Live (Mr. Wrong, 2026-12-05): the bet shows live on the game
+    // channel (totals + active players for everyone), and the bettor's
+    // coins update live on their own screen.
+    const betTotals = await db.prepare(
+      "SELECT COALESCE(SUM(amount),0) AS total_bet,COUNT(DISTINCT user_id) AS active_players FROM fruit_party_bets WHERE round_id=?"
+    ).bind(fruitPartyRoundId(now())).first();
+    await broadcastLive(env, "game:fruit-party", {
+      type: "game_bet",
+      game: "fruit-party",
+      round_id: fruitPartyRoundId(now()),
+      total_bet: Number(betTotals?.total_bet ?? 0),
+      active_players: Number(betTotals?.active_players ?? 0),
+    });
+    const bettorWallet = await db.prepare(
+      "SELECT coins FROM users WHERE id=? LIMIT 1"
+    ).bind(userId).first();
+    await broadcastLive(env, `user:${userId}`, {
+      type: "wallet_updated",
+      user_id: userId,
+      coins: Number(bettorWallet?.coins ?? 0),
+    });
     return json(await fruitPartyBetState(db, userId, now()), { status:201 });
   }
 
@@ -12252,7 +12612,30 @@ async function loadRoomGiftEventsState(db, roomId, viewerId, after, afterId, eve
     const userId = String(session.sub);
     await ensureUser(db, userId);
     await ensureUserAllowed(db, userId);
-    return json(await greedyGirlRoundState(db, now()));
+    const roundState = await greedyGirlRoundState(db, now());
+    // Live (Mr. Wrong, 2026-12-05): a round settled by this read has
+    // its result pushed to every player on the game channel at once,
+    // and each winner's coins update live on their own screen.
+    for (const result of roundState.settled ?? []) {
+      await broadcastLive(env, "game:greedy-girl", {
+        type: "game_result",
+        game: "greedy-girl",
+        round_id: result.round_id,
+        food_key: result.food_key,
+        top_winners: result.top_winners,
+      });
+      for (const payout of result.payouts ?? []) {
+        const winnerWallet = await db.prepare(
+          "SELECT coins FROM users WHERE id=? LIMIT 1"
+        ).bind(payout.user_id).first();
+        await broadcastLive(env, `user:${payout.user_id}`, {
+          type: "wallet_updated",
+          user_id: payout.user_id,
+          coins: Number(winnerWallet?.coins ?? 0),
+        });
+      }
+    }
+    return json(roundState);
   }
 
   if (url.pathname === "/api/games/greedy-girl/my-bets" && request.method === "GET") {
@@ -12420,6 +12803,27 @@ async function loadRoomGiftEventsState(db, roomId, viewerId, after, afterId, eve
     try {
       await awardFamilyGameExp(db, userId, amount);
     } catch (_) {}
+    // Live (Mr. Wrong, 2026-12-05): the bet shows live on the game
+    // channel (totals + active players for everyone), and the bettor's
+    // coins update live on their own screen.
+    const greedyBetTotals = await db.prepare(
+      "SELECT COALESCE(SUM(amount),0) AS total_bet,COUNT(DISTINCT user_id) AS active_players FROM greedy_girl_bets WHERE round_id=?"
+    ).bind(greedyGirlRoundId(now())).first();
+    await broadcastLive(env, "game:greedy-girl", {
+      type: "game_bet",
+      game: "greedy-girl",
+      round_id: greedyGirlRoundId(now()),
+      total_bet: Number(greedyBetTotals?.total_bet ?? 0),
+      active_players: Number(greedyBetTotals?.active_players ?? 0),
+    });
+    const greedyBettorWallet = await db.prepare(
+      "SELECT coins FROM users WHERE id=? LIMIT 1"
+    ).bind(userId).first();
+    await broadcastLive(env, `user:${userId}`, {
+      type: "wallet_updated",
+      user_id: userId,
+      coins: Number(greedyBettorWallet?.coins ?? 0),
+    });
     if (!compactResponse) {
       return json(await greedyGirlBetState(db, userId, now()), { status:201 });
     }
@@ -12828,6 +13232,20 @@ export default {
     }
 
     const inviteLandingMatch = url.pathname.match(/^\/invite\/([1-9]\d{6})$/);
+
+    // Live WebSocket (Mr. Wrong, 2026-12-05): /ws/rooms/<roomId>,
+    // /ws/users/<userId>, /ws/games/<gameKey> — routed to that
+    // channel's Durable Object, which upgrades the connection. Clients
+    // connect with ?token=<session JWT>.
+    const wsMatch = url.pathname.match(/^\/(ws)\/(rooms|users|games)\/([^/]+)$/);
+    if (wsMatch && request.headers.get("Upgrade") === "websocket") {
+      if (!env.LIVE) return new Response("live unavailable", { status: 503 });
+      const kind = wsMatch[2];
+      const id = decodeURIComponent(wsMatch[3]);
+      const channel = kind === "rooms" ? `room:${id}` : kind === "users" ? `user:${id}` : `game:${id}`;
+      const stub = env.LIVE.get(env.LIVE.idFromName(channel));
+      return stub.fetch(request);
+    }
     if (inviteLandingMatch && request.method === "GET") {
       const invitationCode = inviteLandingMatch[1];
       const playUrl =
