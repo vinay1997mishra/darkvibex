@@ -36,6 +36,11 @@ class KtvQueueEntry {
   final bool chorus;
 }
 
+/// Repeat mode for the room music player (Mr. Wrong, 2026-12-05):
+/// off = queue khatm hote hi ruk jaye, all = poori queue dobara bajaye,
+/// one = wahi gaana dobara bajaye.
+enum KtvRepeatMode { off, all, one }
+
 class KtvService {
   KtvService({AudioPlayer? audioPlayer}) : _player = audioPlayer;
   String? playbackError;
@@ -48,6 +53,10 @@ class KtvService {
   bool _completionListenerAttached = false;
   bool _outputMuted = false;
   bool _paused = false;
+  // Music player volume 0.0-1.0 (Mr. Wrong, 2026-12-05): mute sirf
+  // output band karta hai, ye level yaad rehta hai.
+  double _volume = 1.0;
+  KtvRepeatMode repeatMode = KtvRepeatMode.off;
   final List<KtvQueueEntry> _history = <KtvQueueEntry>[];
   AudioPlayer get _audio {
     final player = _player ??= AudioPlayer();
@@ -63,6 +72,20 @@ class KtvService {
   }
 
   Future<void> _playNextAfterCompletion() async {
+    // Repeat one: wahi gaana dobara bajaye. Repeat all: queue khatm ho
+    // to poori history dobara queue me daal kar bajaye. Off: aage badhe.
+    if (repeatMode == KtvRepeatMode.one && current != null) {
+      await playCurrent();
+      return;
+    }
+    if (repeatMode == KtvRepeatMode.all && queue.isEmpty) {
+      final played = List<KtvQueueEntry>.of(_history);
+      if (current != null) played.add(current!);
+      if (played.isNotEmpty) {
+        _history.clear();
+        queue.addAll(played);
+      }
+    }
     final next = startNext();
     if (next != null) await playCurrent();
   }
@@ -71,12 +94,36 @@ class KtvService {
   bool get outputMuted => _outputMuted;
   bool get canPlayPrevious => _history.isNotEmpty;
   bool get canPlayNext => queue.isNotEmpty;
+  double get volume => _volume;
+
+  /// Volume slider 0.0-1.0. Volume badhate hi mute
+  /// hat jata hai.
+  Future<void> setVolume(double value) async {
+    _volume = value.clamp(0.0, 1.0);
+    if (_volume > 0) _outputMuted = false;
+    final player = _player;
+    if (player != null) {
+      await player.setVolume(_outputMuted ? 0.0 : _volume);
+    }
+  }
+
+  /// Repeat mode badle: off -> all -> one -> off.
+  void cycleRepeatMode() {
+    switch (repeatMode) {
+      case KtvRepeatMode.off:
+        repeatMode = KtvRepeatMode.all;
+      case KtvRepeatMode.all:
+        repeatMode = KtvRepeatMode.one;
+      case KtvRepeatMode.one:
+        repeatMode = KtvRepeatMode.off;
+    }
+  }
 
   Future<void> setOutputMuted(bool muted) async {
     _outputMuted = muted;
     final player = _player;
     if (player != null) {
-      await player.setVolume(muted ? 0.0 : 1.0);
+      await player.setVolume(muted ? 0.0 : _volume);
     }
   }
 
@@ -85,7 +132,7 @@ class KtvService {
     final path = song?.sourcePath;
     if (song == null || !song.local || path == null || path.isEmpty) return;
     await _audio.setFilePath(path);
-    await _audio.setVolume(_outputMuted ? 0.0 : 1.0);
+    await _audio.setVolume(_outputMuted ? 0.0 : _volume);
     _paused = false;
     playbackError = null;
     // just_audio's play Future completes at the end of the song. Starting

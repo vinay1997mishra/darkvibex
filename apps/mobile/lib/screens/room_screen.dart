@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:on_audio_query/on_audio_query.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svga/flutter_svga.dart';
@@ -100,6 +101,12 @@ class _RoomScreenState extends State<RoomScreen>
   // name) is permanently removed — it never appears again.
   final List<Map<String, dynamic>> chat = <Map<String, dynamic>>[];
 
+  /// Welcome row suppressed after a chat clear (Mr. Wrong, 2026-12-05):
+  /// clear ke baad welcome note wapas nahi aana chahiye — 3s members
+  /// poll _applyWelcomeOwner ko dobara bulata hai, ye flag use rokta
+  /// hai. Room se nikal kar dobara aane par naya state banta hai, flag
+  /// phir false ho jata hai aur welcome row normal dikhta hai.
+  bool _welcomeSuppressed = false;
   /// Priority message the user dismissed with the banner's X. The
   /// banner stays hidden until a newer priority message arrives.
   Map<String, dynamic>? _dismissedPriorityMessage;
@@ -337,36 +344,41 @@ class _RoomScreenState extends State<RoomScreen>
     return DateTime.tryParse(raw)?.toLocal().millisecondsSinceEpoch;
   }
 
+  // "Room chat clear" note (Mr. Wrong, 2026-12-05): chat clear hone
+  // par chat area me ye note dikhta hai — sirf unko jo clear se PEHLE
+  // room me the (baad me aane walon ko nahi, kyunki ye note server par
+  // save nahi hota, sirf local dikhta hai). Welcome row bhi clear ho
+  // jata hai aur wapas nahi aata (_welcomeSuppressed). Duplicate note
+  // na bane isliye purana note hata kar naya daalte hain.
+  void _showChatClearedNote() {
+    if (!mounted) return;
+    setState(() {
+      chat.removeWhere(
+        (row) =>
+            row['system_note'] == true &&
+            row['text'] == 'Room chat clear',
+      );
+      // Sabse uper (Mr. Wrong, 2026-12-05: "Bech me nhi sabse uper
+      // dikhega") — index 0 par daalo, aur created_at '0' rakho taaki
+      // 3s poll ka merge (created_at se sort) bhi ise sabse uper rakhe.
+      chat.insert(0, <String, dynamic>{
+        'system_note': true,
+        'text': 'Room chat clear',
+        'created_at': '0',
+      });
+      _welcomeSuppressed = true;
+    });
+  }
+
   // Chat clear (Vinay, 2026-11-20): the room owner/admin clears the chat
   // on the server from the 4-Box menu. An owner clear hides the old chat
   // from everyone; an admin clear hides it from everyone except the
   // owner. The server filters on the clear, so a cleared chat never
   // comes back on the next poll or after re-entering the room.
+  // Direct clear (Mr. Wrong, 2026-12-05: "Itna bada likha nhi dikhna
+  // chahiye direct chat clear ho jaye") — koi confirm pop-up nahi,
+  // tap karte hi chat clear ho jaye.
   Future<void> _clearRoomChat() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Chat clear?'),
-        content: Text(
-          isRoomHost
-              ? 'This clears the room chat for everyone. New messages will keep appearing.'
-              : 'This clears the room chat for everyone except the room owner. New messages will keep appearing.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            key: const Key('confirm-clear-room-chat'),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Chat clear'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-
     bool ok;
     try {
       ok = await widget.state.backend.clearRoomChat(
@@ -408,9 +420,8 @@ class _RoomScreenState extends State<RoomScreen>
       activeSeatPandaEmoteMessageIds.clear();
     });
     _scrollChatToLatest();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Room chat cleared')),
-    );
+    // Chat area me "Room chat clear" note dikhe (Mr. Wrong, 2026-12-05).
+    _showChatClearedNote();
   }
 
   @override
@@ -616,6 +627,9 @@ class _RoomScreenState extends State<RoomScreen>
   /// 3s members poll does not churn setState.
   void _applyWelcomeOwner() {
     if (!mounted) return;
+    // Chat clear ke baad welcome row wapas nahi aana chahiye (Mr. Wrong,
+    // 2026-12-05) — clear ke baad chat area pura clear dikhna chahiye.
+    if (_welcomeSuppressed) return;
     final ownerRows = roomMembers.where(
       (member) => member['user_id']?.toString() == widget.room.ownerUserId,
     );
@@ -735,6 +749,9 @@ class _RoomScreenState extends State<RoomScreen>
           setState(() {
             chat.clear();
           });
+          // Room me pehle se the unko "Room chat clear" note dikhe
+          // (Mr. Wrong, 2026-12-05).
+          _showChatClearedNote();
         }
       case 'member_joined':
         // The VIP entry effect plays for everyone the instant the
@@ -1188,6 +1205,9 @@ class _RoomScreenState extends State<RoomScreen>
         setState(() {
           chat.clear();
         });
+        // Poll se clear pata chala (live event miss ho gaya ho to bhi
+        // note dikhe — Mr. Wrong, 2026-12-05).
+        _showChatClearedNote();
       }
     }
     final rows = state['messages'];
@@ -12597,6 +12617,24 @@ class _RoomScreenState extends State<RoomScreen>
                           );
                         }
                         final message = chat[index - 1];
+                        // System note ("Room chat clear", Mr. Wrong,
+                        // 2026-12-05): chat area ke beech me grey text,
+                        // na avatar na naam — sirf note dikhe.
+                        if (message['system_note'] == true) {
+                          return Padding(
+                            padding:
+                                const EdgeInsets.symmetric(vertical: 8),
+                            child: Center(
+                              child: Text(
+                                message['text']?.toString() ?? '',
+                                style: const TextStyle(
+                                  color: Colors.white54,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          );
+                        }
                         final name = message['display_name']?.toString().trim();
                         // A panda emote marker ("[panda:happy]") is a seat
                         // reaction, not chat text — the marker itself is
@@ -13302,7 +13340,19 @@ class _RoomScreenState extends State<RoomScreen>
         ),
         child: SafeArea(
           top: false,
-          child: Container(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Music player bar (Mr. Wrong, 2026-12-05):
+              // gaana bajte hi neeche player dikhega — naam, volume
+              // slider, Repeat/Previous/Pause/Next/Playlist buttons.
+              if (roomMusic.current != null)
+                _RoomMusicPlayerBar(
+                  music: roomMusic,
+                  onOpenPlaylist: _showRoomMusic,
+                  onStateChanged: () => setState(() {}),
+                ),
+              Container(
             // Smaller + semi-transparent dark purple (Mr. Wrong,
             // 2026-12-05: "Niche ka dark wala bohot bada hai usko thoda
             // chota kar aur uska colour semi transparent kar" + video:
@@ -13446,6 +13496,8 @@ class _RoomScreenState extends State<RoomScreen>
                 ],
               ],
             ),
+          ),
+            ],
           ),
         ),
       ),
@@ -14506,6 +14558,201 @@ class _RoomActivitiesSheetState extends State<_RoomActivitiesSheet> {
   }
 }
 
+/// Music player bar (Mr. Wrong, 2026-12-05): gaana bajte hi
+/// room ke neeche dikhta hai — gaane ka naam, volume slider, aur
+/// Repeat / Previous / Pause / Next / Playlist buttons. Sirf tab
+/// dikhta hai jab koi gaana baj raha ho (music.current != null).
+class _RoomMusicPlayerBar extends StatefulWidget {
+  const _RoomMusicPlayerBar({
+    required this.music,
+    required this.onOpenPlaylist,
+    required this.onStateChanged,
+  });
+
+  final KtvService music;
+  final VoidCallback onOpenPlaylist;
+  final VoidCallback onStateChanged;
+
+  @override
+  State<_RoomMusicPlayerBar> createState() => _RoomMusicPlayerBarState();
+}
+
+class _RoomMusicPlayerBarState extends State<_RoomMusicPlayerBar> {
+  KtvService get _music => widget.music;
+
+  void _refresh() {
+    if (mounted) setState(() {});
+    widget.onStateChanged();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final song = _music.current?.song;
+    if (song == null) return const SizedBox.shrink();
+    final playing = _music.isPlaying;
+    final volume = _music.volume;
+    final muted = _music.outputMuted || volume <= 0;
+    final repeat = _music.repeatMode;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1E0B33).withValues(alpha: 0.95),
+        border: Border(
+          top: BorderSide(color: TinniPalette.bronze),
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Song title.
+          Row(
+            children: [
+              const Icon(Icons.music_note_rounded,
+                  color: Colors.green, size: 14),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  song.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          // Volume slider (speaker + slider + %).
+          Row(
+            children: [
+              GestureDetector(
+                onTap: () async {
+                  await _music.setOutputMuted(!_music.outputMuted);
+                  _refresh();
+                },
+                child: Icon(
+                  muted
+                      ? Icons.volume_off_rounded
+                      : Icons.volume_up_rounded,
+                  color: Colors.white70,
+                  size: 20,
+                ),
+              ),
+              Expanded(
+                child: Slider(
+                  value: muted ? 0.0 : volume,
+                  onChanged: (v) async {
+                    await _music.setVolume(v);
+                    _refresh();
+                  },
+                  activeColor: const Color(0xFFFFD76A),
+                  inactiveColor: Colors.white24,
+                ),
+              ),
+              SizedBox(
+                width: 36,
+                child: Text(
+                  '${((muted ? 0.0 : volume) * 100).round()}%',
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          // Controls: Repeat | Previous | Pause | Next | Playlist.
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              IconButton(
+                tooltip: 'Repeat',
+                onPressed: () {
+                  _music.cycleRepeatMode();
+                  _refresh();
+                },
+                icon: Icon(
+                  repeat == KtvRepeatMode.one
+                      ? Icons.repeat_one_rounded
+                      : Icons.repeat_rounded,
+                  color: repeat == KtvRepeatMode.off
+                      ? Colors.white54
+                      : repeat == KtvRepeatMode.one
+                          ? const Color(0xFFB388FF)
+                          : Colors.white,
+                  size: 24,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Previous',
+                onPressed: _music.canPlayPrevious
+                    ? () async {
+                        await _music.playPrevious();
+                        _refresh();
+                      }
+                    : null,
+                icon: const Icon(
+                  Icons.skip_previous_rounded,
+                  color: Colors.white,
+                  size: 30,
+                ),
+              ),
+              // Big purple pause/play button.
+              GestureDetector(
+                onTap: () async {
+                  await _music.togglePlayPause();
+                  _refresh();
+                },
+                child: Container(
+                  width: 56,
+                  height: 56,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF7B61FF),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    playing
+                        ? Icons.pause_rounded
+                        : Icons.play_arrow_rounded,
+                    color: Colors.white,
+                    size: 32,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Next',
+                onPressed: _music.canPlayNext
+                    ? () async {
+                        await _music.playNext();
+                        _refresh();
+                      }
+                    : null,
+                icon: const Icon(
+                  Icons.skip_next_rounded,
+                  color: Colors.white,
+                  size: 30,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Playlist',
+                onPressed: widget.onOpenPlaylist,
+                icon: const Icon(
+                  Icons.queue_music_rounded,
+                  color: Colors.white,
+                  size: 24,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _BgmPlaylistPage extends StatefulWidget {
   const _BgmPlaylistPage({
     required this.state,
@@ -14531,14 +14778,22 @@ class _BgmPlaylistPageState extends State<_BgmPlaylistPage> {
   @override
   Widget build(BuildContext context) {
     final queue = _music.queue;
+    final current = _music.current;
     final q = _query.trim().toLowerCase();
-    final filtered = q.isEmpty
-        ? queue
-        : queue
-            .where((e) =>
-                e.song.title.toLowerCase().contains(q) ||
-                e.song.singer.toLowerCase().contains(q))
-            .toList();
+    bool matches(KtvQueueEntry e) =>
+        q.isEmpty ||
+        e.song.title.toLowerCase().contains(q) ||
+        e.song.singer.toLowerCase().contains(q);
+    // Baj raha gaana sabse uper dikhe (Mr. Wrong, 2026-12-05): playlist
+    // kabhi "empty" nahi dikhegi jab gaana baj raha ho — bajne wala
+    // gaana queue se nikal jata hai (startNext), isliye use yahan jodte
+    // hain. Queue me dobara add hua ho to duplicate na dikhe.
+    final shown = <KtvQueueEntry>[
+      if (current != null && matches(current)) current,
+      ...queue.where(
+        (e) => e.song.id != current?.song.id && matches(e),
+      ),
+    ];
     return Column(
       children: [
         Row(
@@ -14552,7 +14807,7 @@ class _BgmPlaylistPageState extends State<_BgmPlaylistPage> {
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             ),
             TextButton(
-              onPressed: queue.isEmpty
+              onPressed: shown.isEmpty
                   ? null
                   : () async {
                       if (_deleteMode) {
@@ -14597,14 +14852,14 @@ class _BgmPlaylistPageState extends State<_BgmPlaylistPage> {
         ),
         const SizedBox(height: 8),
         Expanded(
-          child: filtered.isEmpty
+          child: shown.isEmpty
               ? const Center(
                   child: Text('empty playlist',
                       style: TextStyle(color: TinniPalette.muted)))
               : ListView.builder(
-                  itemCount: filtered.length,
+                  itemCount: shown.length,
                   itemBuilder: (_, i) {
-                    final entry = filtered[i];
+                    final entry = shown[i];
                     final song = entry.song;
                     final playing = _music.current?.song.id == song.id &&
                         _music.isPlaying;
@@ -14727,11 +14982,74 @@ class _BgmLocalMusicPageState extends State<_BgmLocalMusicPage> {
   var _query = '';
   var _scanning = false;
   final _selected = <String>{};
+  // Phone ke saare local songs (Mr. Wrong, 2026-12-05): MediaStore se
+  // aate hain, sirf import kiye hue nahi. Device songs ki id
+  // 'device-<id>' hoti hai, unka sourcePath phone ka original path hai.
+  var _deviceSongs = <Song>[];
+  var _deviceLoading = false;
+  var _deviceDenied = false;
 
   KtvService get _music => widget.state.roomMusic;
 
   List<Song> get _localSongs =>
       _music.library.where((s) => s.local).toList();
+
+  /// Library songs + phone ke saare songs (path se dedupe — jo library
+  /// me hai wo dobara na dikhe).
+  List<Song> get _allSongs {
+    final knownPaths =
+        _localSongs.map((s) => s.sourcePath).whereType<String>().toSet();
+    return <Song>[
+      ..._localSongs,
+      ..._deviceSongs.where(
+        (s) => s.sourcePath == null || !knownPaths.contains(s.sourcePath),
+      ),
+    ];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDeviceSongs();
+  }
+
+  /// Phone ke saare audio songs MediaStore se lao (permission maang kar).
+  Future<void> _loadDeviceSongs() async {
+    if (_deviceLoading) return;
+    setState(() => _deviceLoading = true);
+    try {
+      final granted = await OnAudioQuery().permissionsRequest();
+      if (!granted) {
+        if (mounted) setState(() => _deviceDenied = true);
+        return;
+      }
+      final models = await OnAudioQuery().querySongs(
+        sortType: SongSortType.TITLE,
+        uriType: UriType.EXTERNAL,
+      );
+      if (!mounted) return;
+      setState(() {
+        _deviceSongs = models
+            .where((m) => m.data.isNotEmpty)
+            .map((m) => Song(
+                  id: 'device-${m.id}',
+                  title: m.title.trim().isEmpty
+                      ? m.displayNameWOExt
+                      : m.title,
+                  singer: (m.artist ?? '').trim().isEmpty
+                      ? 'From phone'
+                      : m.artist!,
+                  local: true,
+                  sourcePath: m.data,
+                ))
+            .toList();
+      });
+    } catch (_) {
+      // Query fail ho to sirf library songs dikhenge.
+    } finally {
+      if (mounted) setState(() => _deviceLoading = false);
+    }
+  }
 
   Future<void> _autoScan() async {
     final allow = await showDialog<bool>(
@@ -14773,10 +15091,11 @@ class _BgmLocalMusicPageState extends State<_BgmLocalMusicPage> {
   Widget build(BuildContext context) {
     final q = _query.trim().toLowerCase();
     final songs = q.isEmpty
-        ? _localSongs
-        : _music
-            .search(_query)
-            .where((s) => s.local)
+        ? _allSongs
+        : _allSongs
+            .where((s) =>
+                s.title.toLowerCase().contains(q) ||
+                s.singer.toLowerCase().contains(q))
             .toList();
     final allSelected =
         songs.isNotEmpty && songs.every((s) => _selected.contains(s.id));
@@ -14815,10 +15134,19 @@ class _BgmLocalMusicPageState extends State<_BgmLocalMusicPage> {
           ),
         ),
         const SizedBox(height: 8),
-        if (_scanning)
+        if (_scanning || _deviceLoading)
           const Padding(
             padding: EdgeInsets.all(16),
             child: Text('Scanning local music for you...'),
+          ),
+        if (_deviceDenied)
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Text(
+              'Phone songs dikhane ke liye media permission chahiye — '
+              'Allow karo ya "auto scan" se file chuno.',
+              style: TextStyle(color: TinniPalette.muted, fontSize: 12),
+            ),
           ),
         Expanded(
           child: songs.isEmpty
@@ -14866,16 +15194,34 @@ class _BgmLocalMusicPageState extends State<_BgmLocalMusicPage> {
               FilledButton(
                 onPressed: _selected.isEmpty
                     ? null
-                    : () {
+                    : () async {
                         final userId =
                             widget.state.widget.state.userId;
                         for (final id in _selected) {
-                          final song = _localSongs.firstWhere(
+                          final song = _allSongs.firstWhere(
                             (s) => s.id == id,
-                            orElse: () => _localSongs.first,
+                            orElse: () => _allSongs.first,
                           );
-                          _music.addToQueue(song, userId);
+                          // Device song (abhi import nahi hua): pehle app
+                          // me copy karo, phir playlist me daalo.
+                          // Library song: seedha queue me.
+                          if (song.id.startsWith('device-') &&
+                              song.sourcePath != null) {
+                            try {
+                              final fileName =
+                                  song.sourcePath!.split('/').last;
+                              final imported =
+                                  await _music.importLocalSong(
+                                fileName: fileName,
+                                sourcePath: song.sourcePath!,
+                              );
+                              _music.addToQueue(imported, userId);
+                            } catch (_) {}
+                          } else {
+                            _music.addToQueue(song, userId);
+                          }
                         }
+                        if (!mounted) return;
                         Navigator.pop(context);
                         widget.onRefresh();
                       },
