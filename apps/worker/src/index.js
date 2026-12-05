@@ -12193,13 +12193,16 @@ async function loadRoomGiftEventsState(db, roomId, viewerId, after, afterId, eve
     }
     // Live (Mr. Wrong, 2026-12-05): the gift animation plays for
     // everyone in the room the instant it is sent; the sender's coins
-    // and the receiver's diamonds update live on their own screens.
+    // deduct live on their screen.
     // Gift batching (Mr. Wrong, 2026-12-05: "Gift wala bhi 10 per 1
     // hona chahiye req ka"): one room broadcast carries the gift AND
-    // both wallet balances, so a room gift costs 1 request instead of
-    // 3 (room + sender wallet + receiver wallet). The app applies the
-    // wallet from this event; the separate wallet broadcasts are only
-    // sent for room-less gifts, where no room channel exists.
+    // the sender's new coin balance, so a room gift costs 1 request
+    // instead of 3 (room + sender wallet + receiver wallet).
+    // Diamonds are NOT live (Mr. Wrong, 2026-12-05: "Diamond ke liye
+    // live use mat kar" + "Isko 3sec wale poll me rehne de"): the
+    // receiver's diamonds update via the 3s poll's refreshWallet, so
+    // no receiver_diamonds rides on this event and no receiver wallet
+    // broadcast is sent for room gifts.
     const giftEvent = {
       type: "gift_sent",
       event_id: eventId,
@@ -12216,7 +12219,6 @@ async function loadRoomGiftEventsState(db, roomId, viewerId, after, afterId, eve
       lucky_multiplier: luckyMultiplier,
       lucky_win_coins: luckyWinCoins,
       sender_coins: Number(senderWallet?.coins ?? 0),
-      receiver_diamonds: Number(receiverWallet?.diamonds ?? 0),
       created_at: giftCreatedAt,
     };
     if (giftRoomId) {

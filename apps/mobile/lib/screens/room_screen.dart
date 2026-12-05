@@ -765,17 +765,14 @@ class _RoomScreenState extends State<RoomScreen>
         // new gift events (dedup by event id stops a double play).
         unawaited(_loadRoomGiftEvents());
         // Gift batching (Mr. Wrong, 2026-12-05): the room broadcast
-        // carries the sender's coins and the receiver's diamonds, so
-        // apply them here instead of waiting for separate wallet events.
+        // carries the sender's new coin balance, so the sender's coins
+        // deduct live. Diamonds are NOT live (Mr. Wrong, 2026-12-05:
+        // "Diamond ke liye live use mat kar" + "Isko 3sec wale poll
+        // me rehne de") — they update via the 3s poll's refreshWallet.
         final myId = widget.state.userId;
         if (event['sender_user_id']?.toString() == myId) {
           final c = int.tryParse(event['sender_coins']?.toString() ?? '');
           if (c != null) widget.state.applyWalletUpdate(coins: c);
-        }
-        if (event['receiver_user_id']?.toString() == myId) {
-          final d =
-              int.tryParse(event['receiver_diamonds']?.toString() ?? '');
-          if (d != null) widget.state.applyWalletUpdate(diamonds: d);
         }
       case 'wallet_updated':
         // Coins/diamonds change live (gift, bet, win, recharge).
