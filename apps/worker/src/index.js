@@ -8301,6 +8301,21 @@ async function handleApi(request, env, url) {
         await db.prepare(
           "INSERT INTO room_seat_invites(room_id,target_user_id,seat_index,invited_by,created_at) VALUES(?,?,?,?,?) ON CONFLICT(room_id,target_user_id) DO UPDATE SET seat_index=excluded.seat_index,invited_by=excluded.invited_by,created_at=excluded.created_at"
         ).bind(roomId,targetId,seatIndex,actorId,now()).run();
+        // Live (Mr. Wrong, 2026-12-05): the seat invite reaches the
+        // invited user instantly, and the room sees it too.
+        await broadcastLive(env, `user:${targetId}`, {
+          type: "seat_invite",
+          room_id: roomId,
+          seat_index: seatIndex,
+          invited_by: actorId,
+        });
+        await broadcastLive(env, `room:${roomId}`, {
+          type: "seat_invite",
+          room_id: roomId,
+          target_user_id: targetId,
+          seat_index: seatIndex,
+          invited_by: actorId,
+        });
         return json({ ok:true,target_user_id:targetId,seat_index:seatIndex });
       }
       if (action === "seat_invite_respond") {
@@ -8326,6 +8341,15 @@ async function handleApi(request, env, url) {
             "UPDATE room_members SET seat_index=?,mic_muted=1,updated_at=? WHERE room_id=? AND user_id=?"
           ).bind(seatIndex,now(),roomId,actorId).run();
           await acceptPendingLampMicInvite(db, roomId, actorId, now());
+          // Live (Mr. Wrong, 2026-12-05): accepting a seat invite shows
+          // live to everyone in the room.
+          await broadcastLive(env, `room:${roomId}`, {
+            type: "seat_changed",
+            room_id: roomId,
+            user_id: actorId,
+            seat_index: seatIndex,
+            mic_muted: true,
+          });
         }
         await db.prepare(
           "DELETE FROM room_seat_invites WHERE room_id=? AND target_user_id=?"
@@ -8378,6 +8402,14 @@ async function handleApi(request, env, url) {
     await db.prepare(
       "INSERT INTO room_seat_requests(room_id,user_id,seat_index,created_at) VALUES(?,?,?,?) ON CONFLICT(room_id,user_id) DO UPDATE SET seat_index=excluded.seat_index,created_at=excluded.created_at"
     ).bind(roomId,userId,seatIndex,now()).run();
+    // Live (Mr. Wrong, 2026-12-05): a seat request reaches the room
+    // owner/admin instantly.
+    await broadcastLive(env, `room:${roomId}`, {
+      type: "seat_request",
+      room_id: roomId,
+      user_id: userId,
+      seat_index: seatIndex,
+    });
     return json({ ok:true, seat_index:seatIndex });
   }
 
@@ -8409,6 +8441,15 @@ async function handleApi(request, env, url) {
       await db.prepare(
         "UPDATE room_members SET seat_index=?,mic_muted=1,updated_at=? WHERE room_id=? AND user_id=?"
       ).bind(seatIndex,now(),roomId,targetId).run();
+      // Live (Mr. Wrong, 2026-12-05): approving a seat request seats
+      // the user live for everyone in the room.
+      await broadcastLive(env, `room:${roomId}`, {
+        type: "seat_changed",
+        room_id: roomId,
+        user_id: targetId,
+        seat_index: seatIndex,
+        mic_muted: true,
+      });
     }
     await db.prepare("DELETE FROM room_seat_requests WHERE room_id=? AND user_id=?").bind(roomId,targetId).run();
     return json({ ok:true, approved:body.approved===true });

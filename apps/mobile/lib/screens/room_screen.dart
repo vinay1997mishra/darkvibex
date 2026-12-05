@@ -751,6 +751,11 @@ class _RoomScreenState extends State<RoomScreen>
         // Seat take/leave/mute/lock — refresh the seats live.
         unawaited(_loadRoomMembers());
         unawaited(_loadRoomControls());
+      case 'seat_invite':
+      case 'seat_request':
+        // Seat invite / seat request — refresh the controls so the
+        // invite dialog / request list shows live.
+        unawaited(_loadRoomControls());
       case 'room_updated':
         // Room DP, name, seat count, lock, theme, background — refresh
         // the room settings live.
