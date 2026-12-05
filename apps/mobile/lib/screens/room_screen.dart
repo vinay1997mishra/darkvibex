@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:on_audio_query/on_audio_query.dart';
+import 'package:on_audio_query_pluse/on_audio_query.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svga/flutter_svga.dart';
@@ -138,7 +138,7 @@ class _RoomScreenState extends State<RoomScreen>
   Future<void> _giftPlaybackQueue = Future<void>.value();
   List<Map<String, dynamic>> roomGiftRanking = <Map<String, dynamic>>[];
   bool _roomGiftRankingInitialized = false;
-  // Month's top gifter for the header chip, from the 3s state poll
+  // Month's top gifter for the header chip, from the 6s state poll
   // (gift_month_top). Shown only while they are in the room.
   Map<String, dynamic>? roomMonthTopGifter;
   int _lastObservedRocketCompleted = 0;
@@ -147,7 +147,7 @@ class _RoomScreenState extends State<RoomScreen>
   final Set<String> knownRoomMembers = <String>{};
   bool memberListInitialized = false;
   // Smooth room (Mr. Wrong, 2026-12-05): last room-settings payload, so
-  // the 3s settings poll can skip its setState when nothing changed.
+  // the 6s settings poll can skip its setState when nothing changed.
   String _lastRoomSettingsPayload = '';
   // Chat clear (Mr. Wrong, 2026-12-05): last clear timestamps the room
   // has seen, so a fresh owner/admin clear wipes the local cache too —
@@ -167,7 +167,7 @@ class _RoomScreenState extends State<RoomScreen>
   final RoomKickTracker _kickTracker = RoomKickTracker();
   bool _leavingRoom = false;
   // A removal confirmation is already running (kick-status + maybe a
-  // silent re-join): the 3s poll keeps firing while it runs, so a
+  // silent re-join): the 6s poll keeps firing while it runs, so a
   // second confirmation must not start on top of it.
   bool _confirmingRemoval = false;
   // Room polling is split by data freshness needs. Polling every 4 seconds
@@ -360,7 +360,7 @@ class _RoomScreenState extends State<RoomScreen>
       );
       // Sabse uper (Mr. Wrong, 2026-12-05: "Bech me nhi sabse uper
       // dikhega") — index 0 par daalo, aur created_at '0' rakho taaki
-      // 3s poll ka merge (created_at se sort) bhi ise sabse uper rakhe.
+      // 6s poll ka merge (created_at se sort) bhi ise sabse uper rakhe.
       chat.insert(0, <String, dynamic>{
         'system_note': true,
         'text': 'Room chat clear',
@@ -399,7 +399,7 @@ class _RoomScreenState extends State<RoomScreen>
     }
 
     // Clear the local cache too (Mr. Wrong, 2026-12-05): without this,
-    // the 3s poll reloads the old messages from LocalMessageCache and
+    // the 6s poll reloads the old messages from LocalMessageCache and
     // the chat never actually clears — they come right back.
     await LocalMessageCache.clear(LocalMessageCache.roomKey(widget.room.id));
     setState(() {
@@ -446,18 +446,18 @@ class _RoomScreenState extends State<RoomScreen>
 
     // Live (Mr. Wrong, 2026-12-05): room messages, chat clear, member
     // join/leave (entry effect), DP, name, frame, bubble — jo jo live ho
-    // sakta hai, sab live. The 3s poll stays as a fallback.
+    // sakta hai, sab live. The 6s poll stays as a fallback.
     unawaited(_connectLive());
 
-    // Separate 3s polls for members + messages + controls + gift events +
+    // Separate 6s polls for members + messages + controls + gift events +
     // settings + gift ranking (no combined room-state any more): each area
     // calls its own endpoint, so one failing area never blanks the whole
     // room. Any room setting change (room DP, background, name, lock,
-    // room chat off) still shows to everyone within 3s. User actions
+    // room chat off) still shows to everyone within 6s. User actions
     // still refresh data immediately through the same loaders.
     bool appIsActive() =>
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-    roomPollTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+    roomPollTimer = Timer.periodic(const Duration(seconds: 6), (_) {
       if (appIsActive()) _loadRoomSeparate();
       if (appIsActive()) unawaited(_refreshRoomBgm());
     });
@@ -539,7 +539,7 @@ class _RoomScreenState extends State<RoomScreen>
     // user's live mic can never be stopped (the mic toggle is disabled
     // off-seat and _toggleMic early-returns when mySeat is null).
     final wasOnSeat = mySeat != null;
-    // Smooth room (Mr. Wrong, 2026-12-05): the 3s members poll must NOT
+    // Smooth room (Mr. Wrong, 2026-12-05): the 6s members poll must NOT
     // rebuild the whole room when nothing changed — an identical list
     // used to setState on every poll, making the screen blink and the
     // seats look like they re-entered. Same guard _applyRoomMessages
@@ -624,7 +624,7 @@ class _RoomScreenState extends State<RoomScreen>
   /// The owner member row carries the DP + VIP level; until the members
   /// load, there is no welcome row at all (never the logo, never the
   /// grey fallback). Idempotent: a matching row is left alone, so the
-  /// 3s members poll does not churn setState.
+  /// 6s members poll does not churn setState.
   void _applyWelcomeOwner() {
     if (!mounted) return;
     // Chat clear ke baad welcome row wapas nahi aana chahiye (Mr. Wrong,
@@ -668,7 +668,7 @@ class _RoomScreenState extends State<RoomScreen>
 
   /// Separate per-area polls (no combined room-state any more): members,
   /// messages, controls, gift events, settings and gift ranking each call
-  /// their own endpoint every 3s, so one failing area never blanks the
+  /// their own endpoint every 6s, so one failing area never blanks the
   /// whole room. Kick detection is unchanged: the members loader records
   /// the fetch outcome (one failure transient, two in a row confirm with
   /// the server before exiting).
@@ -685,7 +685,7 @@ class _RoomScreenState extends State<RoomScreen>
 
   /// Live channel for this room (Mr. Wrong, 2026-12-05). Connects once on
   /// entry; the server pushes room messages, clears, joins/leaves and
-  /// profile/cosmetic changes the instant they happen. The 3s poll keeps
+  /// profile/cosmetic changes the instant they happen. The 6s poll keeps
   /// running as a fallback, and merges by id, so a live event arriving
   /// twice (live + poll) never duplicates a message.
   Future<void> _connectLive() async {
@@ -704,7 +704,7 @@ class _RoomScreenState extends State<RoomScreen>
 
   /// Live channel for the open game (Mr. Wrong, 2026-12-05). The round
   /// result is pushed into the game WebView the instant it settles —
-  /// no waiting for the next 3s poll.
+  /// no waiting for the next 6s poll.
   Future<void> _connectGameLive(String gameKey) async {
     await LiveSocket.instance.connect(
       'game:$gameKey',
@@ -755,7 +755,7 @@ class _RoomScreenState extends State<RoomScreen>
         }
       case 'member_joined':
         // The VIP entry effect plays for everyone the instant the
-        // member joins — no waiting for the next 3s poll.
+        // member joins — no waiting for the next 6s poll.
         final member = <String, dynamic>{
           'user_id': event['user_id']?.toString() ?? '',
           'display_name': event['display_name']?.toString() ?? '',
@@ -785,7 +785,7 @@ class _RoomScreenState extends State<RoomScreen>
         // carries the sender's new coin balance, so the sender's coins
         // deduct live. Diamonds are NOT live (Mr. Wrong, 2026-12-05:
         // "Diamond ke liye live use mat kar" + "Isko 3sec wale poll
-        // me rehne de") — they update via the 3s poll's refreshWallet.
+        // me rehne de") — they update via the 6s poll's refreshWallet.
         final myId = widget.state.userId;
         if (event['sender_user_id']?.toString() == myId) {
           final c = int.tryParse(event['sender_coins']?.toString() ?? '');
@@ -852,7 +852,7 @@ class _RoomScreenState extends State<RoomScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      // The 3s state poll is gated on the app being active, so a
+      // The 6s state poll is gated on the app being active, so a
       // background gap pauses my heartbeat — but my membership row
       // is never pruned (Vinay, 2026-11-21: an ID leaves a room only
       // when the user leaves it himself). Reconcile once on return
@@ -2513,7 +2513,7 @@ class _RoomScreenState extends State<RoomScreen>
   /// and the combined state loader so both paths render identically.
   void _applyRoomSettings(Map<String, dynamic> settings) {
     if (!mounted) return;
-    // Smooth room (Mr. Wrong, 2026-12-05): the 3s settings poll must NOT
+    // Smooth room (Mr. Wrong, 2026-12-05): the 6s settings poll must NOT
     // rebuild the whole room when nothing changed — it used to setState
     // on every poll, making the screen blink.
     final settingsPayload = settings.toString();

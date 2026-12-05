@@ -48,7 +48,7 @@ dependencies:
   # new APK. webview_flutter 4.14.1 (already resolved transitively).
   webview_flutter: ^4.14.1
   webview_flutter_android: ^4.10.2
-  on_audio_query: ^2.9.0
+  on_audio_query_pluse: ^3.0.6
 
 dev_dependencies:
   flutter_test:
