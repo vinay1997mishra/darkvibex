@@ -160,7 +160,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('room admin shows a blue shield, no "Room Admin" text, and '
+  testWidgets('room admin shows a blue person, no "Room Admin" text, and '
       'the VIP tag appears once as gold text (Vinay, 2026-11-23)',
       (tester) async {
     await tester.pumpWidget(
@@ -199,9 +199,9 @@ void main() {
     );
 
     expect(find.text('Room Admin'), findsNothing);
-    expect(find.byIcon(Icons.shield_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.person_rounded), findsOneWidget);
     expect(
-      tester.widget<Icon>(find.byIcon(Icons.shield_rounded)).color,
+      tester.widget<Icon>(find.byIcon(Icons.person_rounded)).color,
       const Color(0xFF73CFFF),
     );
     // Gold "VIP 9" text next to the name only — the "VIP 9" tag and the
