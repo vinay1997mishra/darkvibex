@@ -1,11 +1,11 @@
 // Separate room polls (combined room-state removed 2026-11-23, Vinay:
 // "combined API hta de, har jagah se"): members + messages + controls +
 // gift events + settings + gift ranking each call their own endpoint
-// every 3s on ONE timer, so one failing area never blanks the whole
+// every 6s on ONE timer, so one failing area never blanks the whole
 // room. Any room setting change (room DP, background, name, lock, room
-// chat off) still shows to everyone within 3s. Poll-slowdown was
-// rejected by Vinay ("room me msg turant dikhna chahiye"), so the
-// refresh must NOT get slower.
+// chat off) still shows to everyone within 6s. Poll is 6s since
+// 2026-12-05 (Mr. Wrong: "3sec wale ko 6sec kar de") — live socket
+// delivers messages instantly, so the poll is only a fallback.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -36,10 +36,10 @@ void main() {
     expect(method, isNot(contains('returnErrorBody')));
   });
 
-  test('the room screen polls with ONE 3s timer, gated on the app being active', () {
+  test('the room screen polls with ONE 6s timer, gated on the app being active', () {
     final source = File('lib/screens/room_screen.dart').readAsStringSync();
     expect(source, contains('Timer? roomPollTimer;'));
-    expect(source, contains('roomPollTimer = Timer.periodic(const Duration(seconds: 3), (_) {'));
+    expect(source, contains('roomPollTimer = Timer.periodic(const Duration(seconds: 6), (_) {'));
     expect(source, contains('if (appIsActive()) _loadRoomSeparate();'));
     expect(source, contains('roomPollTimer?.cancel();'));
     expect(source, isNot(contains('_loadRoomState')));
@@ -55,7 +55,7 @@ void main() {
     expect(source, isNot(contains('const Duration(seconds: 20)')));
   });
 
-  test('the 60s settings timer is gone — settings ride the 3s separate polls', () {
+  test('the 60s settings timer is gone — settings ride the 6s separate polls', () {
     final source = File('lib/screens/room_screen.dart').readAsStringSync();
     expect(source, isNot(contains('settingsRefreshTimer')));
     expect(source, isNot(contains('const Duration(seconds: 60)')));

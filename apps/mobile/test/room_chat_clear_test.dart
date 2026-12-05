@@ -33,8 +33,16 @@ void main() {
     final source = File('lib/screens/room_screen.dart').readAsStringSync();
     expect(source, contains('Future<void> _clearRoomChat()'));
     expect(source, contains('clearRoomChat('));
-    expect(source, contains('for everyone except the room owner'));
-    expect(source, contains("key: const Key('confirm-clear-room-chat')"));
+    // Direct clear (Mr. Wrong, 2026-12-05: "Itna bada likha nhi dikhna
+    // chahiye direct chat clear ho jaye" + "Touch hote hi koi popup
+    // nhi") — koi confirm dialog nahi, tap karte hi chat clear ho jaye.
+    expect(source, isNot(contains("key: const Key('confirm-clear-room-chat')")));
+    expect(source, isNot(contains("Chat clear?")));
+    // Clear ke baad chat area me "Room chat clear" note dikhta hai
+    // (Mr. Wrong, 2026-12-05) — sabse uper, sirf clear se pehle room
+    // me the unko.
+    expect(source, contains('_showChatClearedNote'));
+    expect(source, contains("'Room chat clear'"));
   });
 
   test('the old device-only clear marker is gone', () {
