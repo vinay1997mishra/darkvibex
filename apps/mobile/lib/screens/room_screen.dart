@@ -9275,6 +9275,12 @@ class _RoomScreenState extends State<RoomScreen>
     final List<_BasicTool> baseToolItems;
     if (onSeat) {
       baseToolItems = [
+        // Red Pocket first (Mr. Wrong, 2026-12-05: "Red pocket niche
+        // kyu hai isko basic tools me add kar sabse uper").
+        _BasicTool(
+            label: 'Red Pocket (LP)',
+            iconWidget: const _RedPocketIcon(),
+            onTap: _showLuckyPouch),
         _BasicTool(
             label: 'Sound',
             icon: roomSoundMuted
@@ -9343,6 +9349,12 @@ class _RoomScreenState extends State<RoomScreen>
       ];
     } else {
       baseToolItems = [
+        // Red Pocket first (Mr. Wrong, 2026-12-05: "Red pocket niche
+        // kyu hai isko basic tools me add kar sabse uper").
+        _BasicTool(
+            label: 'Red Pocket (LP)',
+            iconWidget: const _RedPocketIcon(),
+            onTap: _showLuckyPouch),
         _BasicTool(
             label: 'Sound',
             icon: roomSoundMuted
@@ -9406,12 +9418,10 @@ class _RoomScreenState extends State<RoomScreen>
             onTap: _showLuckyNumber),
       ];
     }
-    // VybeD tools kept (never remove a function).
+    // VybeD tools kept (never remove a function). Red Pocket moved to
+    // the top of Basic Tools (Mr. Wrong, 2026-12-05), so it is not
+    // listed here any more.
     final extraItems = <_BasicTool>[
-      _BasicTool(
-          label: 'Red Pocket (LP)',
-          icon: Icons.card_giftcard_rounded,
-          onTap: _showLuckyPouch),
       if (isRoomHost)
         _BasicTool(
             label: 'VIP-only Room',
@@ -9497,16 +9507,17 @@ class _RoomScreenState extends State<RoomScreen>
             Border.all(color: Colors.white.withValues(alpha: .85), width: 1.2),
       ),
       alignment: Alignment.center,
-      child: tool.textIcon != null
-          ? Text(
-              tool.textIcon!,
-              style: const TextStyle(
-                color: Color(0xFFFFD76A),
-                fontSize: 15,
-                fontWeight: FontWeight.w900,
-              ),
-            )
-          : Icon(tool.icon, color: Colors.white, size: 22),
+      child: tool.iconWidget ??
+          (tool.textIcon != null
+              ? Text(
+                  tool.textIcon!,
+                  style: const TextStyle(
+                    color: Color(0xFFFFD76A),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                  ),
+                )
+              : Icon(tool.icon, color: Colors.white, size: 22)),
     );
     final circled = tool.badge == null
         ? circle
@@ -11004,7 +11015,7 @@ class _RoomScreenState extends State<RoomScreen>
                       // Default tab: unicode emojis, inserted into the
                       // chat text field (unchanged behaviour).
                       GridView.count(
-                        crossAxisCount: 6,
+                        crossAxisCount: 5,
                         mainAxisSpacing: 8,
                         crossAxisSpacing: 8,
                         children: [
@@ -11016,7 +11027,7 @@ class _RoomScreenState extends State<RoomScreen>
                               child: Center(
                                 child: Text(
                                   value,
-                                  style: const TextStyle(fontSize: 28),
+                                  style: const TextStyle(fontSize: 36),
                                 ),
                               ),
                             ),
@@ -11051,7 +11062,7 @@ class _RoomScreenState extends State<RoomScreen>
                                             const Center(
                                           child: Text(
                                             '🐼',
-                                            style: TextStyle(fontSize: 28),
+                                            style: TextStyle(fontSize: 36),
                                           ),
                                         ),
                                       ),
@@ -11074,7 +11085,7 @@ class _RoomScreenState extends State<RoomScreen>
                       ),
                       // CP tab: couple emojis — sent as a seat reaction.
                       GridView.count(
-                        crossAxisCount: 6,
+                        crossAxisCount: 5,
                         mainAxisSpacing: 8,
                         crossAxisSpacing: 8,
                         children: [
@@ -11086,7 +11097,7 @@ class _RoomScreenState extends State<RoomScreen>
                               child: Center(
                                 child: Text(
                                   value,
-                                  style: const TextStyle(fontSize: 28),
+                                  style: const TextStyle(fontSize: 36),
                                 ),
                               ),
                             ),
@@ -11094,7 +11105,7 @@ class _RoomScreenState extends State<RoomScreen>
                       ),
                       // Level tab: level emojis — sent as a seat reaction.
                       GridView.count(
-                        crossAxisCount: 6,
+                        crossAxisCount: 5,
                         mainAxisSpacing: 8,
                         crossAxisSpacing: 8,
                         children: [
@@ -11106,7 +11117,7 @@ class _RoomScreenState extends State<RoomScreen>
                               child: Center(
                                 child: Text(
                                   value,
-                                  style: const TextStyle(fontSize: 28),
+                                  style: const TextStyle(fontSize: 36),
                                 ),
                               ),
                             ),
@@ -12923,9 +12934,13 @@ class _RoomScreenState extends State<RoomScreen>
         child: SafeArea(
           top: false,
           child: Container(
-            padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
-            decoration: const BoxDecoration(
-              color: TinniPalette.black,
+            // Smaller + semi-transparent dark purple (Mr. Wrong,
+            // 2026-12-05: "Niche ka dark wala bohot bada hai usko thoda
+            // chota kar aur uska colour semi transparent kar" + video:
+            // reference app ka bottom bar dark purple, semi-transparent).
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
+            decoration: BoxDecoration(
+              color: const Color(0xFF1E0B33).withValues(alpha: 0.85),
               border: Border(top: BorderSide(color: TinniPalette.bronze)),
             ),
             child: Row(
@@ -12955,7 +12970,7 @@ class _RoomScreenState extends State<RoomScreen>
                       isDense: true,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 12,
-                        vertical: 11,
+                        vertical: 9,
                       ),
                     ),
                     onTap: () {
@@ -12983,10 +12998,11 @@ class _RoomScreenState extends State<RoomScreen>
                         onPressed: roomMessageSending
                             ? null
                             : () => _sendInlineMessage(),
-                        icon: const TinniGlowIcon(
-                          icon: Icons.send_rounded,
-                          size: 20,
-                          boxSize: 36,
+                        // Plain white icon, no circle (reference app).
+                        icon: const Icon(
+                          Icons.send_rounded,
+                          color: Colors.white,
+                          size: 22,
                         ),
                       );
                     },
@@ -13002,10 +13018,11 @@ class _RoomScreenState extends State<RoomScreen>
                         FocusManager.instance.primaryFocus?.unfocus();
                         _showEmojiPicker();
                       },
-                      icon: const TinniGlowIcon(
-                        icon: Icons.emoji_emotions_rounded,
-                        size: 20,
-                        boxSize: 36,
+                      // Plain white icon, no circle (reference app).
+                      icon: const Icon(
+                        Icons.emoji_emotions_rounded,
+                        color: Colors.white,
+                        size: 24,
                       ),
                     ),
                   if (mySeat != null)
@@ -13015,10 +13032,12 @@ class _RoomScreenState extends State<RoomScreen>
                         FocusManager.instance.primaryFocus?.unfocus();
                         _toggleMic();
                       },
-                      icon: TinniGlowIcon(
-                        icon: muted ? Icons.mic_off_rounded : Icons.mic_rounded,
-                        size: 20,
-                        boxSize: 36,
+                      // Plain white mic, no circle (Mr. Wrong, 2026-12-05:
+                      // "Mic ka sab ka" — reference app me mic plain hai).
+                      icon: Icon(
+                        muted ? Icons.mic_off_rounded : Icons.mic_rounded,
+                        color: Colors.white,
+                        size: 24,
                       ),
                     ),
                   IconButton(
@@ -13027,43 +13046,32 @@ class _RoomScreenState extends State<RoomScreen>
                       FocusManager.instance.primaryFocus?.unfocus();
                       _sendGift();
                     },
-                    icon: const TinniGlowIcon(
-                      icon: Icons.card_giftcard_rounded,
-                      size: 20,
-                      boxSize: 36,
-                    ),
+                    icon: const _GiftBoxIcon(),
                   ),
+                  // Envelope (DM inbox) — reference app me bottom bar me
+                  // hai (Mr. Wrong, 2026-12-05: "Sab kuch achhe se dekh
+                  // le aur 100% sahi se add kar de isko"). Plain white
+                  // icon, no circle.
                   IconButton(
-                    tooltip: 'Games',
+                    tooltip: 'Messages',
                     onPressed: () {
                       FocusManager.instance.primaryFocus?.unfocus();
-                      _openGames();
+                      _openRoomInbox();
                     },
-                    icon: const TinniGlowIcon(
-                      icon: Icons.sports_esports_rounded,
-                      size: 20,
-                      boxSize: 36,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Red Pocket',
-                    onPressed: () {
-                      FocusManager.instance.primaryFocus?.unfocus();
-                      _showLuckyPouch();
-                    },
-                    icon: const TinniGlowIcon(
-                      icon: Icons.mail_rounded,
-                      size: 20,
-                      boxSize: 36,
+                    icon: const Icon(
+                      Icons.mail_rounded,
+                      color: Colors.white,
+                      size: 24,
                     ),
                   ),
                   IconButton(
                     tooltip: '4-Box',
                     onPressed: _showRoomTools,
-                    icon: const TinniGlowIcon(
-                      icon: Icons.grid_view_rounded,
-                      size: 20,
-                      boxSize: 36,
+                    // Plain white icon, no circle (reference app).
+                    icon: const Icon(
+                      Icons.grid_view_rounded,
+                      color: Colors.white,
+                      size: 24,
                     ),
                   ),
                 ],
@@ -13078,10 +13086,212 @@ class _RoomScreenState extends State<RoomScreen>
 }
 
 
+/// Gold gift box with a red ribbon (Mr. Wrong, 2026-12-05: "Isme gift
+/// box ko gift box jaisa bana red gift box rebbon wala jaise hota hai"
+/// + "Ya gold ka bana de" + "Chamakna chahiye gold me" + "Or red
+/// rebbon bhi" + "Circle me nhi hona chahiye gift box sirf dikhega
+/// aise hi hilta hua"): a shining gold box, red ribbon + bow, gold
+/// sparkle — NO circle, just the box, gently rocking left-right like
+/// the reference app.
+class _GiftBoxIcon extends StatefulWidget {
+  const _GiftBoxIcon();
+
+  @override
+  State<_GiftBoxIcon> createState() => _GiftBoxIconState();
+}
+
+class _GiftBoxIconState extends State<_GiftBoxIcon>
+    with SingleTickerProviderStateMixin {
+  static const _gold = Color(0xFFFFD76A);
+  static const _goldDark = Color(0xFFD4A017);
+  static const _red = Color(0xFFE53935);
+
+  late final AnimationController _rock;
+
+  @override
+  void initState() {
+    super.initState();
+    // Gentle rock: -0.12 to +0.12 rad, back and forth, forever.
+    _rock = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _rock.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _rock,
+      builder: (context, child) {
+        // -0.12 .. +0.12 rad rock.
+        final angle = -0.12 + _rock.value * 0.24;
+        return Transform.rotate(angle: angle, child: child);
+      },
+      child: SizedBox(
+        width: 30,
+        height: 30,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            // Box body (gold gradient).
+            Positioned(
+              left: 4,
+              top: 13,
+              child: Container(
+                width: 22,
+                height: 15,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(2),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [_gold, _goldDark],
+                  ),
+                ),
+              ),
+            ),
+            // Lid (gold, slightly wider).
+            Positioned(
+              left: 3,
+              top: 8,
+              child: Container(
+                width: 24,
+                height: 6,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(2),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [_gold, _goldDark],
+                  ),
+                ),
+              ),
+            ),
+            // Red ribbon: vertical stripe down lid + body.
+            Positioned(
+              left: 13,
+              top: 8,
+              child: Container(width: 4, height: 20, color: _red),
+            ),
+            // Red ribbon: horizontal stripe across the lid.
+            Positioned(
+              left: 3,
+              top: 10,
+              child: Container(width: 24, height: 2, color: _red),
+            ),
+            // Bow: two red loops + gold knot.
+            Positioned(
+              left: 7,
+              top: 3,
+              child: Container(
+                width: 7,
+                height: 6,
+                decoration: const BoxDecoration(
+                  color: _red,
+                  borderRadius:
+                      BorderRadius.all(Radius.elliptical(7, 6)),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 16,
+              top: 3,
+              child: Container(
+                width: 7,
+                height: 6,
+                decoration: const BoxDecoration(
+                  color: _red,
+                  borderRadius:
+                      BorderRadius.all(Radius.elliptical(7, 6)),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 13,
+              top: 4,
+              child: Container(
+                width: 4,
+                height: 4,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _gold,
+                ),
+              ),
+            ),
+            // Gold shine: diagonal white streak across the box.
+            Positioned(
+              left: 7,
+              top: 9,
+              child: Transform.rotate(
+                angle: 0.5,
+                child: Container(
+                  width: 3,
+                  height: 17,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Colors.white.withValues(alpha: 0),
+                        Colors.white.withValues(alpha: .85),
+                        Colors.white.withValues(alpha: 0),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            // Gold sparkle.
+            const Positioned(
+              right: 0,
+              top: 0,
+              child: Icon(Icons.star_rounded, color: _gold, size: 8),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Red Pocket icon (Mr. Wrong, 2026-12-05: "Red colour ka envelope
+/// jaisa bana ke" + "Red aur gold ka"): a red envelope with a gold
+/// seal, like a traditional red packet.
+class _RedPocketIcon extends StatelessWidget {
+  const _RedPocketIcon();
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        const Icon(
+          Icons.mail_rounded,
+          color: Color(0xFFE53935),
+          size: 26,
+        ),
+        Container(
+          width: 9,
+          height: 9,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            color: Color(0xFFFFD76A),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _BasicTool {
   const _BasicTool({
     required this.label,
     this.icon,
+    this.iconWidget,
     this.textIcon,
     this.badge,
     this.subtext,
@@ -13091,6 +13301,7 @@ class _BasicTool {
 
   final String label;
   final IconData? icon;
+  final Widget? iconWidget;
   final String? textIcon;
   final String? badge;
   final String? subtext;
