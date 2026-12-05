@@ -1,9 +1,9 @@
 // Room chat clear (Vinay, 2026-11-20): "Chat clear" lives in the 4-Box
 // menu for the room owner/admin only. An admin clear hides the old chat
-// from everyone except the owner; an owner clear hides it from everyone.
-// Entering a room shows no old chat (only messages after joined_at), and
-// the moment a room has no members left its chat is deleted — no backup
-// anywhere.
+// from everyone except the owner; an owner clear deletes it from the
+// server at once (Mr. Wrong, 2026-12-05). Entering a room shows no old
+// chat (only messages after joined_at), and the moment a room has no
+// members left its chat is deleted — no backup anywhere.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -160,6 +160,9 @@ test("admin clear hides old chat from everyone except the owner", async () => {
   const cleared = await clearChat(fx, roomId, "admin");
   assert.equal(cleared.status, 200, JSON.stringify(cleared.body));
   assert.equal(cleared.body.ok, true);
+  // Admin clear does NOT delete: only the room owner still sees the
+  // old messages (Mr. Wrong, 2026-12-05) — nobody else.
+  assert.equal(messageCount(fx, roomId), 3);
 
   assert.deepEqual(await getMessages(fx, roomId, "owner"), ["m1-owner", "m2-admin", "m3-member"]);
   assert.deepEqual(await getMessages(fx, roomId, "admin"), []);
@@ -195,6 +198,9 @@ test("owner clear hides old chat from everyone including the owner", async () =>
 
   const cleared = await clearChat(fx, roomId, "owner");
   assert.equal(cleared.status, 200, JSON.stringify(cleared.body));
+  // The messages are deleted from the server at once (Mr. Wrong,
+  // 2026-12-05) — not just hidden.
+  assert.equal(messageCount(fx, roomId), 0);
 
   assert.deepEqual(await getMessages(fx, roomId, "owner"), []);
   assert.deepEqual(await getMessages(fx, roomId, "admin"), []);

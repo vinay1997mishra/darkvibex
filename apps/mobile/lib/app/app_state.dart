@@ -1009,6 +1009,22 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Apply a live wallet balance (Mr. Wrong, 2026-12-05). The server
+  /// pushes coins/diamonds the instant they change (gift, bet, win,
+  /// recharge) — this updates the balance without a wallet fetch.
+  void applyWalletUpdate({int? coins, int? diamonds}) {
+    var changed = false;
+    if (coins != null && coins != this.coins) {
+      this.coins = coins;
+      changed = true;
+    }
+    if (diamonds != null && diamonds != this.diamonds) {
+      this.diamonds = diamonds;
+      changed = true;
+    }
+    if (changed) notifyListeners();
+  }
+
   Future<void> refreshWallet({bool notify = true}) async {
     if (!backendConnected) return;
     final value = await backend.wallet(userId: userId);

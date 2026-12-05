@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../app/app_state.dart';
 import '../infra/backend_api.dart';
+import '../infra/live_socket.dart';
 import '../infra/local_message_cache.dart';
 import '../ui/tinni_style.dart';
 import '../widgets/cosmetic_store_previews.dart';
@@ -52,11 +55,65 @@ class _ConversationScreenState extends State<ConversationScreen> {
   void initState() {
     super.initState();
     _load();
+    // Live DM (Mr. Wrong, 2026-12-05): the other person's message
+    // arrives the instant they send it — no poll on this screen before.
+    unawaited(
+      LiveSocket.instance.connect(
+        'user:${widget.state.userId}',
+        _onLiveEvent,
+      ),
+    );
+  }
+
+  void _onLiveEvent(Map<String, dynamic> event) {
+    if (!mounted) return;
+    final type = event['type']?.toString() ?? '';
+    if (type == 'wallet_updated') {
+      // Coins/diamonds change live (gift, bet, win, recharge).
+      final newCoins = event['coins'] == null
+          ? null
+          : int.tryParse(event['coins'].toString());
+      final newDiamonds = event['diamonds'] == null
+          ? null
+          : int.tryParse(event['diamonds'].toString());
+      widget.state.applyWalletUpdate(
+        coins: newCoins,
+        diamonds: newDiamonds,
+      );
+      return;
+    }
+    if (type != 'dm') return;
+    final message = event['message'];
+    if (message is! Map) return;
+    final row = Map<String, dynamic>.from(message);
+    // Only this thread's messages: the sender or the receiver is the
+    // other person in this conversation.
+    final sender = row['sender_user_id']?.toString() ?? '';
+    final receiver = row['receiver_user_id']?.toString() ?? '';
+    if (sender != widget.otherUserId && receiver != widget.otherUserId) {
+      return;
+    }
+    final next = LocalMessageCache.merge(messages, [row]);
+    if (next.toString() == messages.toString()) return;
+    setState(() {
+      messages
+        ..clear()
+        ..addAll(next);
+    });
+    unawaited(_persistMessages());
   }
 
   @override
   void dispose() {
     controller.dispose();
+    // Live socket: closing the conversation drops only this screen's
+    // handler; the socket closes when no screen listens any more.
+    unawaited(
+      LiveSocket.instance.disconnect(
+        'user:${widget.state.userId}',
+        _onLiveEvent,
+      ),
+    );
     super.dispose();
   }
 

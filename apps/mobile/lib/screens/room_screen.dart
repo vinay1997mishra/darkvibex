@@ -22,6 +22,7 @@ import '../h5/h5_page.dart';
 import '../background/room_foreground_service.dart';
 import '../background/room_permission_bridge.dart';
 import '../infra/backend_api.dart';
+import '../infra/live_socket.dart';
 import '../infra/agora_rtc.dart';
 import '../infra/local_message_cache.dart';
 import '../infra/realtime.dart';
@@ -138,6 +139,19 @@ class _RoomScreenState extends State<RoomScreen>
   bool _rocketRewardDialogShowing = false;
   final Set<String> knownRoomMembers = <String>{};
   bool memberListInitialized = false;
+  // Smooth room (Mr. Wrong, 2026-12-05): last room-settings payload, so
+  // the 3s settings poll can skip its setState when nothing changed.
+  String _lastRoomSettingsPayload = '';
+  // Chat clear (Mr. Wrong, 2026-12-05): last clear timestamps the room
+  // has seen, so a fresh owner/admin clear wipes the local cache too —
+  // otherwise the cleared messages come right back from the cache.
+  int _lastSeenOwnerClearedAt = 0;
+  int _lastSeenAdminClearedAt = 0;
+  // Room chat is live only (Mr. Wrong, 2026-12-05): a user entering the
+  // room from outside — including the owner — must not see old messages,
+  // so the room's local cache is wiped once on entry and only messages
+  // sent after entry (from the server) show.
+  bool _roomMessagesCacheClearedOnEntry = false;
   // Self-kick detection (Vinay, 2026-11-20): the worker 403s the member
   // list when my own membership row is gone (kicked), so consecutive
   // failed fetches mean I was removed — mic off, leave the channel,
@@ -159,6 +173,10 @@ class _RoomScreenState extends State<RoomScreen>
   // Girl open as a bottom-half panel OVER the live room — the room
   // (header + seats) stays visible in the top half. Null = no game open.
   H5Page? _overlayGamePage;
+  // Live game channel (Mr. Wrong, 2026-12-05): the game result is pushed
+  // into the WebView the instant the round settles.
+  final GlobalKey<H5WebViewState> _gameWebViewKey =
+      GlobalKey<H5WebViewState>();
   String? roomAvatarKey;
   String? roomAnnouncement;
   // Lucky Number MULTIPLAYER game state (VybeD design, 2026-12-04).
@@ -368,6 +386,10 @@ class _RoomScreenState extends State<RoomScreen>
       return;
     }
 
+    // Clear the local cache too (Mr. Wrong, 2026-12-05): without this,
+    // the 3s poll reloads the old messages from LocalMessageCache and
+    // the chat never actually clears — they come right back.
+    await LocalMessageCache.clear(LocalMessageCache.roomKey(widget.room.id));
     setState(() {
       chat.clear();
       _dismissedPriorityMessage = null;
@@ -410,6 +432,11 @@ class _RoomScreenState extends State<RoomScreen>
     unawaited(_loadRoomGiftRanking());
     unawaited(_loadRoomMessages());
     unawaited(_loadRoomGiftEvents());
+
+    // Live (Mr. Wrong, 2026-12-05): room messages, chat clear, member
+    // join/leave (entry effect), DP, name, frame, bubble — jo jo live ho
+    // sakta hai, sab live. The 3s poll stays as a fallback.
+    unawaited(_connectLive());
 
     // Separate 3s polls for members + messages + controls + gift events +
     // settings + gift ranking (no combined room-state any more): each area
@@ -501,22 +528,31 @@ class _RoomScreenState extends State<RoomScreen>
     // user's live mic can never be stopped (the mic toggle is disabled
     // off-seat and _toggleMic early-returns when mySeat is null).
     final wasOnSeat = mySeat != null;
-    setState(() {
-      roomMembers = rows
-          .map((row) => Map<String, dynamic>.from(row))
-          .toList(growable: false);
-      membersBySeat
-        ..clear()
-        ..addAll(next);
-      // Charm counter: a user who left the room loses their count at
-      // once; if they return, they start again from 0.
-      charmCountsByUserId.removeWhere((id, _) => !presentIds.contains(id));
-      final own = rows.where((member) => member['user_id']?.toString() == widget.state.userId);
-      if (own.isNotEmpty) {
-        mySeat = int.tryParse(own.first['seat_index']?.toString() ?? '');
-        amRoomAdmin = own.first['is_admin'] == true || own.first['is_admin']?.toString() == '1';
-      }
-    });
+    // Smooth room (Mr. Wrong, 2026-12-05): the 3s members poll must NOT
+    // rebuild the whole room when nothing changed — an identical list
+    // used to setState on every poll, making the screen blink and the
+    // seats look like they re-entered. Same guard _applyRoomMessages
+    // already uses for the chat list.
+    final nextMembers = rows
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+    final membersChanged = nextMembers.toString() != roomMembers.toString();
+    if (membersChanged) {
+      setState(() {
+        roomMembers = nextMembers;
+        membersBySeat
+          ..clear()
+          ..addAll(next);
+        // Charm counter: a user who left the room loses their count at
+        // once; if they return, they start again from 0.
+        charmCountsByUserId.removeWhere((id, _) => !presentIds.contains(id));
+        final own = rows.where((member) => member['user_id']?.toString() == widget.state.userId);
+        if (own.isNotEmpty) {
+          mySeat = int.tryParse(own.first['seat_index']?.toString() ?? '');
+          amRoomAdmin = own.first['is_admin'] == true || own.first['is_admin']?.toString() == '1';
+        }
+      });
+    }
     // Welcome row (Vinay, 2026-11-23): it goes by the room owner's
     // name and shows the owner's DP — applied here, on every members
     // refresh, so it appears as soon as the owner is known.
@@ -631,6 +667,131 @@ class _RoomScreenState extends State<RoomScreen>
     unawaited(_loadRoomSettings());
     unawaited(_loadRoomGiftRanking());
     unawaited(_applyGlobalBanners());
+  }
+
+  /// Live channel for this room (Mr. Wrong, 2026-12-05). Connects once on
+  /// entry; the server pushes room messages, clears, joins/leaves and
+  /// profile/cosmetic changes the instant they happen. The 3s poll keeps
+  /// running as a fallback, and merges by id, so a live event arriving
+  /// twice (live + poll) never duplicates a message.
+  Future<void> _connectLive() async {
+    await LiveSocket.instance.connect(
+      'room:${widget.room.id}',
+      _onLiveEvent,
+    );
+    // Wallet live (Mr. Wrong, 2026-12-05): coins/diamonds update the
+    // instant they change (gift, bet, win) — the user channel carries
+    // them, and the room screen listens to it too.
+    await LiveSocket.instance.connect(
+      'user:${widget.state.userId}',
+      _onLiveEvent,
+    );
+  }
+
+  /// Live channel for the open game (Mr. Wrong, 2026-12-05). The round
+  /// result is pushed into the game WebView the instant it settles —
+  /// no waiting for the next 3s poll.
+  Future<void> _connectGameLive(String gameKey) async {
+    await LiveSocket.instance.connect(
+      'game:$gameKey',
+      (event) {
+        if (!mounted) return;
+        if (event['type']?.toString() != 'game_result') return;
+        _gameWebViewKey.currentState?.pushLiveEvent(event);
+      },
+    );
+  }
+
+  Future<void> _disconnectGameLive() async {
+    final page = _overlayGamePage;
+    if (page == H5Page.girlsParty) {
+      await LiveSocket.instance.disconnect('game:fruit-party');
+    } else if (page == H5Page.greedyGirl) {
+      await LiveSocket.instance.disconnect('game:greedy-girl');
+    }
+  }
+
+  void _onLiveEvent(Map<String, dynamic> event) {
+    if (!mounted) return;
+    final type = event['type']?.toString() ?? '';
+    switch (type) {
+      case 'room_message':
+        final message = event['message'];
+        if (message is Map) {
+          _applyRoomMessages([
+            Map<String, dynamic>.from(message),
+          ]);
+        }
+      case 'chat_cleared':
+        // An owner clear deletes the messages for everyone; an admin
+        // clear hides them from everyone except the room owner.
+        final byOwner = event['by_owner'] == true;
+        if (byOwner || !isRoomHost) {
+          unawaited(
+            LocalMessageCache.clear(
+              LocalMessageCache.roomKey(widget.room.id),
+            ),
+          );
+          setState(() {
+            chat.clear();
+          });
+        }
+      case 'member_joined':
+        // The VIP entry effect plays for everyone the instant the
+        // member joins — no waiting for the next 3s poll.
+        final member = <String, dynamic>{
+          'user_id': event['user_id']?.toString() ?? '',
+          'display_name': event['display_name']?.toString() ?? '',
+        };
+        _showArrivalEffect(member);
+        unawaited(_loadRoomMembers());
+      case 'member_left':
+        unawaited(_loadRoomMembers());
+      case 'seat_changed':
+        // Seat take/leave/mute/lock — refresh the seats live.
+        unawaited(_loadRoomMembers());
+        unawaited(_loadRoomControls());
+      case 'seat_invite':
+      case 'seat_request':
+        // Seat invite / seat request — refresh the controls so the
+        // invite dialog / request list shows live.
+        unawaited(_loadRoomControls());
+      case 'room_updated':
+        // Room DP, name, seat count, lock, theme, background — refresh
+        // the room settings live.
+        unawaited(_loadRoomSettings());
+      case 'gift_sent':
+        // The gift animation plays the instant it is sent — fetch the
+        // new gift events (dedup by event id stops a double play).
+        unawaited(_loadRoomGiftEvents());
+        // Gift batching (Mr. Wrong, 2026-12-05): the room broadcast
+        // carries the sender's new coin balance, so the sender's coins
+        // deduct live. Diamonds are NOT live (Mr. Wrong, 2026-12-05:
+        // "Diamond ke liye live use mat kar" + "Isko 3sec wale poll
+        // me rehne de") — they update via the 3s poll's refreshWallet.
+        final myId = widget.state.userId;
+        if (event['sender_user_id']?.toString() == myId) {
+          final c = int.tryParse(event['sender_coins']?.toString() ?? '');
+          if (c != null) widget.state.applyWalletUpdate(coins: c);
+        }
+      case 'wallet_updated':
+        // Coins/diamonds change live (gift, bet, win, recharge).
+        final newCoins = event['coins'] == null
+            ? null
+            : int.tryParse(event['coins'].toString());
+        final newDiamonds = event['diamonds'] == null
+            ? null
+            : int.tryParse(event['diamonds'].toString());
+        widget.state.applyWalletUpdate(
+          coins: newCoins,
+          diamonds: newDiamonds,
+        );
+      case 'profile_updated':
+      case 'cosmetic_updated':
+        // DP, name, frame, bubble, entry effect — refresh the member
+        // tiles so the new look shows live.
+        unawaited(_loadRoomMembers());
+    }
   }
 
   Future<void> _applyGlobalBanners() async {
@@ -989,6 +1150,14 @@ class _RoomScreenState extends State<RoomScreen>
   }
 
   Future<void> _loadRoomMessages() async {
+    // Room chat is live only (Mr. Wrong, 2026-12-05): entering the room
+    // wipes the local cache once, so nobody — not even the owner — sees
+    // old messages from a previous visit. Only messages sent after
+    // entry (from the server) show.
+    if (!_roomMessagesCacheClearedOnEntry) {
+      _roomMessagesCacheClearedOnEntry = true;
+      await LocalMessageCache.clear(LocalMessageCache.roomKey(widget.room.id));
+    }
     // Local cache first (Vinay, 2026-11-22: "App se delete nhi hone
     // chahiye") — the room history the user has already seen stays in
     // the app even after the server's 45-day cleanup keeps only the
@@ -997,8 +1166,37 @@ class _RoomScreenState extends State<RoomScreen>
         await LocalMessageCache.load(LocalMessageCache.roomKey(widget.room.id));
     if (cached.isNotEmpty) _applyRoomMessages(cached);
     if (!widget.state.backendConnected) return;
-    final rows = await widget.state.backend.roomMessages(roomId: widget.room.id);
-    _applyRoomMessages(rows);
+    final state =
+        await widget.state.backend.roomMessagesState(roomId: widget.room.id);
+    // A fresh clear wipes the chat (Mr. Wrong, 2026-12-05): the server
+    // deletes the messages at once on an owner clear, and the app must
+    // wipe its local cache too — otherwise the cleared messages come
+    // right back from the cache on the next poll. An owner clear wipes
+    // it for everyone; an admin clear wipes it for everyone EXCEPT the
+    // room owner (only the owner still sees the messages).
+    final ownerClearedAt = state['owner_cleared_at'] as int? ?? 0;
+    final adminClearedAt = state['admin_cleared_at'] as int? ?? 0;
+    final ownerClearedNow = ownerClearedAt > _lastSeenOwnerClearedAt;
+    final adminClearedNow = adminClearedAt > _lastSeenAdminClearedAt;
+    _lastSeenOwnerClearedAt = ownerClearedAt;
+    _lastSeenAdminClearedAt = adminClearedAt;
+    final clearAffectsMe =
+        ownerClearedNow || (adminClearedNow && !isRoomHost);
+    if (clearAffectsMe) {
+      await LocalMessageCache.clear(LocalMessageCache.roomKey(widget.room.id));
+      if (mounted) {
+        setState(() {
+          chat.clear();
+        });
+      }
+    }
+    final rows = state['messages'];
+    _applyRoomMessages(rows is List
+        ? rows
+            .whereType<Map>()
+            .map((row) => Map<String, dynamic>.from(row))
+            .toList()
+        : const <Map<String, dynamic>>[]);
   }
 
   /// Applies a messages list to the same state fields [_loadRoomMessages]
@@ -1585,6 +1783,22 @@ class _RoomScreenState extends State<RoomScreen>
     // passed: the new day started and the rocket reset to level 1.
     final dailyReset = nextDailyTotal < roomGiftDailyTotal;
 
+    final nextRanking = rawRanking is List
+        ? rawRanking
+            .whereType<Map>()
+            .map((row) => Map<String, dynamic>.from(row))
+            .toList(growable: false)
+        : <Map<String, dynamic>>[];
+    // Smooth room (Mr. Wrong, 2026-12-05): the 3s ranking poll must NOT
+    // rebuild the whole room when nothing changed — it used to setState
+    // on every poll, making the screen blink.
+    final rankingChanged = nextTotal > roomGiftLifetimeTotal ||
+        nextDailyTotal != roomGiftDailyTotal ||
+        nextTopId != currentTopId ||
+        nextRanking.toString() != roomGiftRanking.toString() ||
+        !_roomGiftRankingInitialized ||
+        nextCompleted > _lastObservedRocketCompleted;
+    if (!rankingChanged) return;
     setState(() {
       // Lifetime room totals should never move backwards if overlapping API
       // responses return out of order.
@@ -1597,12 +1811,7 @@ class _RoomScreenState extends State<RoomScreen>
       if (nextTopId != currentTopId) {
         roomMonthTopGifter = nextTop;
       }
-      roomGiftRanking = rawRanking is List
-          ? rawRanking
-              .whereType<Map>()
-              .map((row) => Map<String, dynamic>.from(row))
-              .toList(growable: false)
-          : <Map<String, dynamic>>[];
+      roomGiftRanking = nextRanking;
       _roomGiftRankingInitialized = true;
       if (dailyReset) {
         // New day: forget yesterday's reached levels so today's climb
@@ -2172,25 +2381,47 @@ class _RoomScreenState extends State<RoomScreen>
     final nextInvite = rawInvite is Map
         ? Map<String, dynamic>.from(rawInvite)
         : null;
-    setState(() {
-      roomMicMode = value['mic_mode']?.toString() == 'apply' ? 'apply' : 'free';
-      publicScreenEnabled = value['public_screen_enabled'] != false;
-      roomVipOnly = int.tryParse(value['vip_only']?.toString() ?? '') ?? 0;
-      chatBanned = value['chat_banned'] == true;
-      lockedSeats
-        ..clear()
-        ..addAll(nextLocked);
-      roomMutedSeats
-        ..clear()
-        ..addAll(nextMuted);
-      seatRequests = rawRequests is List
-          ? rawRequests
-              .whereType<Map>()
-              .map((row) => Map<String, dynamic>.from(row))
-              .toList(growable: false)
-          : <Map<String, dynamic>>[];
-      pendingSeatInvite = nextInvite;
-    });
+    // Smooth room (Mr. Wrong, 2026-12-05): the 3s controls poll must NOT
+    // rebuild the whole room when nothing changed — it used to setState
+    // on every poll, making the screen blink.
+    final nextMicMode =
+        value['mic_mode']?.toString() == 'apply' ? 'apply' : 'free';
+    final nextPublicScreen = value['public_screen_enabled'] != false;
+    final nextVipOnly = int.tryParse(value['vip_only']?.toString() ?? '') ?? 0;
+    final nextChatBanned = value['chat_banned'] == true;
+    final nextRequests = rawRequests is List
+        ? rawRequests
+            .whereType<Map>()
+            .map((row) => Map<String, dynamic>.from(row))
+            .toList(growable: false)
+        : <Map<String, dynamic>>[];
+    final controlsChanged = nextMicMode != roomMicMode ||
+        nextPublicScreen != publicScreenEnabled ||
+        nextVipOnly != roomVipOnly ||
+        nextChatBanned != chatBanned ||
+        nextLocked.length != lockedSeats.length ||
+        !lockedSeats.containsAll(nextLocked) ||
+        nextMuted.length != roomMutedSeats.length ||
+        !roomMutedSeats.containsAll(nextMuted) ||
+        nextRequests.toString() != seatRequests.toString() ||
+        (nextInvite?.toString() ?? '') !=
+            (pendingSeatInvite?.toString() ?? '');
+    if (controlsChanged) {
+      setState(() {
+        roomMicMode = nextMicMode;
+        publicScreenEnabled = nextPublicScreen;
+        roomVipOnly = nextVipOnly;
+        chatBanned = nextChatBanned;
+        lockedSeats
+          ..clear()
+          ..addAll(nextLocked);
+        roomMutedSeats
+          ..clear()
+          ..addAll(nextMuted);
+        seatRequests = nextRequests;
+        pendingSeatInvite = nextInvite;
+      });
+    }
     if (nextInvite != null && !seatInviteDialogVisible) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_maybeShowSeatInvite());
@@ -2262,6 +2493,12 @@ class _RoomScreenState extends State<RoomScreen>
   /// and the combined state loader so both paths render identically.
   void _applyRoomSettings(Map<String, dynamic> settings) {
     if (!mounted) return;
+    // Smooth room (Mr. Wrong, 2026-12-05): the 3s settings poll must NOT
+    // rebuild the whole room when nothing changed — it used to setState
+    // on every poll, making the screen blink.
+    final settingsPayload = settings.toString();
+    if (settingsPayload == _lastRoomSettingsPayload) return;
+    _lastRoomSettingsPayload = settingsPayload;
     setState(() {
       roomName = settings['name']?.toString() ?? roomName;
       roomSeatCount = int.tryParse(settings['seat_count']?.toString() ?? '') ?? roomSeatCount;
@@ -3011,6 +3248,21 @@ class _RoomScreenState extends State<RoomScreen>
     }
     roomPollTimer?.cancel();
     _familyTaskTimer?.cancel();
+    // Live socket: leaving the room drops this screen's handlers; the
+    // socket closes only when no screen listens any more.
+    unawaited(
+      LiveSocket.instance.disconnect(
+        'room:${widget.room.id}',
+        _onLiveEvent,
+      ),
+    );
+    unawaited(
+      LiveSocket.instance.disconnect(
+        'user:${widget.state.userId}',
+        _onLiveEvent,
+      ),
+    );
+    unawaited(_disconnectGameLive());
     arrivalEffectTimer?.cancel();
     giftEffectTimer?.cancel();
     giftRibbonTimer?.cancel();
@@ -6373,9 +6625,15 @@ class _RoomScreenState extends State<RoomScreen>
     } else if (selection == 'fruit-party') {
       // Half-screen overlay: the room stays visible on top, the game
       // plays in the bottom half (Vinay, 2026-12-03).
-      if (mounted) setState(() => _overlayGamePage = H5Page.girlsParty);
+      if (mounted) {
+        setState(() => _overlayGamePage = H5Page.girlsParty);
+        unawaited(_connectGameLive('fruit-party'));
+      }
     } else if (selection == 'greedy-girl') {
-      if (mounted) setState(() => _overlayGamePage = H5Page.greedyGirl);
+      if (mounted) {
+        setState(() => _overlayGamePage = H5Page.greedyGirl);
+        unawaited(_connectGameLive('greedy-girl'));
+      }
     }
   }
 
@@ -12600,7 +12858,7 @@ class _RoomScreenState extends State<RoomScreen>
                 child: Stack(
                   children: [
                     H5WebView(
-                      key: ValueKey(_overlayGamePage),
+                      key: _gameWebViewKey,
                       page: _overlayGamePage!,
                       state: widget.state,
                     ),
@@ -12613,8 +12871,10 @@ class _RoomScreenState extends State<RoomScreen>
                           shape: BoxShape.circle,
                         ),
                         child: IconButton(
-                          onPressed: () =>
-                              setState(() => _overlayGamePage = null),
+                          onPressed: () {
+                            unawaited(_disconnectGameLive());
+                            setState(() => _overlayGamePage = null);
+                          },
                           icon: const Icon(
                             Icons.close_rounded,
                             color: TinniPalette.cream,

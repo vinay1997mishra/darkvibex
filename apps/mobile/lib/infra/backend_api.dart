@@ -875,12 +875,27 @@ class BackendApi {
         returnErrorBody: true,
       );
 
-  Future<List<Map<String, dynamic>>> roomMessages({required String roomId}) async {
+  /// Room messages + the clear timestamps, so the room can notice a
+  /// fresh owner/admin clear and wipe its local cache too (Mr. Wrong,
+  /// 2026-12-05). Returns {messages, owner_cleared_at, admin_cleared_at}.
+  Future<Map<String, dynamic>> roomMessagesState({required String roomId}) async {
     final value = await _json(
       'GET',
       '/api/rooms/${Uri.encodeComponent(roomId)}/messages',
     );
     final rows = value?['messages'];
+    return <String, dynamic>{
+      'messages': rows is List
+          ? rows.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList()
+          : const <Map<String, dynamic>>[],
+      'owner_cleared_at': int.tryParse(value?['owner_cleared_at']?.toString() ?? '') ?? 0,
+      'admin_cleared_at': int.tryParse(value?['admin_cleared_at']?.toString() ?? '') ?? 0,
+    };
+  }
+
+  Future<List<Map<String, dynamic>>> roomMessages({required String roomId}) async {
+    final state = await roomMessagesState(roomId: roomId);
+    final rows = state['messages'];
     if (rows is! List) return const <Map<String, dynamic>>[];
     return rows.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList();
   }
