@@ -12194,6 +12194,12 @@ async function loadRoomGiftEventsState(db, roomId, viewerId, after, afterId, eve
     // Live (Mr. Wrong, 2026-12-05): the gift animation plays for
     // everyone in the room the instant it is sent; the sender's coins
     // and the receiver's diamonds update live on their own screens.
+    // Gift batching (Mr. Wrong, 2026-12-05: "Gift wala bhi 10 per 1
+    // hona chahiye req ka"): one room broadcast carries the gift AND
+    // both wallet balances, so a room gift costs 1 request instead of
+    // 3 (room + sender wallet + receiver wallet). The app applies the
+    // wallet from this event; the separate wallet broadcasts are only
+    // sent for room-less gifts, where no room channel exists.
     const giftEvent = {
       type: "gift_sent",
       event_id: eventId,
@@ -12209,21 +12215,24 @@ async function loadRoomGiftEventsState(db, roomId, viewerId, after, afterId, eve
       sender_vip_level: senderVipLevel,
       lucky_multiplier: luckyMultiplier,
       lucky_win_coins: luckyWinCoins,
+      sender_coins: Number(senderWallet?.coins ?? 0),
+      receiver_diamonds: Number(receiverWallet?.diamonds ?? 0),
       created_at: giftCreatedAt,
     };
     if (giftRoomId) {
       await broadcastLive(env, `room:${giftRoomId}`, giftEvent);
+    } else {
+      await broadcastLive(env, `user:${sender}`, {
+        type: "wallet_updated",
+        user_id: sender,
+        coins: Number(senderWallet?.coins ?? 0),
+      });
+      await broadcastLive(env, `user:${receiver}`, {
+        type: "wallet_updated",
+        user_id: receiver,
+        diamonds: Number(receiverWallet?.diamonds ?? 0),
+      });
     }
-    await broadcastLive(env, `user:${sender}`, {
-      type: "wallet_updated",
-      user_id: sender,
-      coins: Number(senderWallet?.coins ?? 0),
-    });
-    await broadcastLive(env, `user:${receiver}`, {
-      type: "wallet_updated",
-      user_id: receiver,
-      diamonds: Number(receiverWallet?.diamonds ?? 0),
-    });
     if (!giftRoomId) {
       // Room-less gift: the gift DM row shows live in the thread.
       await broadcastLive(env, `user:${receiver}`, {
