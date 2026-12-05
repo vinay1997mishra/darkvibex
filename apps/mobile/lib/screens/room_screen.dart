@@ -10639,6 +10639,7 @@ class _RoomScreenState extends State<RoomScreen>
         }
 
         roomChatController.clear();
+        FocusManager.instance.primaryFocus?.unfocus();
         if (!mounted) return;
         final serverMessage = result['message'];
         final message = serverMessage is Map
@@ -10671,6 +10672,7 @@ class _RoomScreenState extends State<RoomScreen>
 
       if (!mounted) return;
       roomChatController.clear();
+      FocusManager.instance.primaryFocus?.unfocus();
       setState(() => chat.add(<String, dynamic>{
             'user_id': widget.state.userId,
             'display_name': widget.state.displayName,
@@ -12701,6 +12703,9 @@ class _RoomScreenState extends State<RoomScreen>
                         const Duration(milliseconds: 220),
                         _scrollChatToLatest,
                       );
+                    },
+                    onTapOutside: (_) {
+                      FocusManager.instance.primaryFocus?.unfocus();
                     },
                     onSubmitted: (_) => _sendInlineMessage(),
                   ),
