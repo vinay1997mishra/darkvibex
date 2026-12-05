@@ -3357,48 +3357,347 @@ class _RoomScreenState extends State<RoomScreen>
     return true;
   }
 
+  // Own-seat profile card — video wala card (Mr. Wrong, 2026-12-05:
+  // "Same aisa dikhna chahiye" + "VIP wali animation bhi show honi
+  // chahiye"). Tapping my own seat opens my profile card exactly like
+  // the reference app: DP, name + flag, UID + level + Member Group,
+  // badges, VIP box, and at the bottom "Leave the microphone" +
+  // "Send gifts". The VIP animation plays behind the card (same
+  // ProfileCardAnimBackground as the seat profile card).
   Future<void> _showMySeatLeavePanel() async {
     if (mySeat == null || !mounted) return;
-    await showDialog<void>(
+    final myId = widget.state.userId;
+    final values = await Future.wait<Object?>([
+      widget.state.backend.userProfile(userId: myId, recordVisit: false),
+      widget.state.backend.idLevelStatus(userId: myId),
+      widget.state.backend.medals(userId: myId),
+    ]);
+    if (!mounted) return;
+
+    final profileResponse = values[0] is Map ? values[0] as Map : null;
+    final rawUser = profileResponse?['user'];
+    final profile = rawUser is Map
+        ? Map<String, dynamic>.from(rawUser)
+        : <String, dynamic>{
+            'id': myId,
+            'display_name': widget.state.displayName,
+            'avatar_key': widget.state.avatarKey,
+          };
+    final levelResponse = values[1] is Map ? values[1] as Map : null;
+    final idLevel = levelResponse?['level'] is Map
+        ? Map<String, dynamic>.from(levelResponse!['level'] as Map)
+        : <String, dynamic>{};
+    final medals = values[2] is List
+        ? (values[2] as List)
+            .whereType<Map>()
+            .map((row) => Map<String, dynamic>.from(row))
+            .toList(growable: false)
+        : <Map<String, dynamic>>[];
+
+    final name = profile['display_name']?.toString().trim().isNotEmpty == true
+        ? profile['display_name']!.toString().trim()
+        : widget.state.displayName;
+    final avatar =
+        profile['avatar_key']?.toString() ?? widget.state.avatarKey ?? '';
+    final shownId = formatPublicUserId(profile['public_id']);
+    final flag = profile['flag_emoji']?.toString().trim() ?? '';
+    final level = int.tryParse(idLevel['level']?.toString() ?? '') ?? 0;
+    final activeVipLevel =
+        int.tryParse(profile['active_vip_level']?.toString() ?? '') ??
+            widget.state.vipLevel;
+    final rawVipVisuals = profile['vip_visuals'];
+    final vipVisuals = rawVipVisuals is Map
+        ? Map<String, dynamic>.from(rawVipVisuals)
+        : <String, dynamic>{};
+    final vipProfileCardAnim = vipVisuals['profile_card_anim'] is Map
+        ? Map<String, dynamic>.from(vipVisuals['profile_card_anim'] as Map)
+        : <String, dynamic>{};
+    final profileCardAnimVideoKey =
+        vipProfileCardAnim['video_key']?.toString().trim() ?? '';
+    final roleTag = profile['role_tag']?.toString().trim() ?? '';
+
+    await showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
+      showDragHandle: false,
+      backgroundColor: Colors.transparent,
       barrierColor: Colors.black54,
-      builder: (dialogContext) => Dialog(
-        backgroundColor: TinniPalette.nearBlack,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: const BorderSide(color: TinniPalette.gold),
-        ),
-        child: InkWell(
-          key: const Key('room-self-seat-leave'),
-          borderRadius: BorderRadius.circular(18),
-          onTap: () async {
-            Navigator.pop(dialogContext);
-            await _leaveMySeat();
-          },
-          child: const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 34, vertical: 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+      builder: (sheetContext) {
+        return Align(
+          alignment: Alignment.bottomCenter,
+          child: ClipRRect(
+            borderRadius:
+                const BorderRadius.vertical(top: Radius.circular(24)),
+            child: Stack(
               children: [
-                TinniGlowIcon(
-                  icon: Icons.keyboard_double_arrow_down_rounded,
-                  size: 28,
-                  boxSize: 46,
-                ),
-                SizedBox(height: 10),
-                Text(
-                  'Leave Seat',
-                  style: TextStyle(
-                    color: TinniPalette.cream,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
+                // VIP animation background (VIP1-18) behind the card.
+                // Non-VIP shows the plain dark card, like the video.
+                if (activeVipLevel > 0)
+                  Positioned.fill(
+                    child: ProfileCardAnimBackground.forVipLevel(
+                      level: activeVipLevel,
+                      videoKey: profileCardAnimVideoKey,
+                      child: const SizedBox.shrink(),
+                    ),
+                  ),
+                Container(
+                  width: double.infinity,
+                  color: activeVipLevel > 0
+                      ? Colors.black.withValues(alpha: 0.55)
+                      : const Color(0xFF0D0D1A),
+                  child: SafeArea(
+                    top: false,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const SizedBox(height: 20),
+                        // DP.
+                        Container(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: const Color(0xFFD4AF37),
+                              width: 2,
+                            ),
+                          ),
+                          child: CircleAvatar(
+                            radius: 52,
+                            backgroundImage: avatar.isNotEmpty
+                                ? NetworkImage(
+                                    widget.state.backend.fileUrl(avatar),
+                                    headers:
+                                        widget.state.backend.fileHeaders,
+                                  )
+                                : null,
+                            child: avatar.isNotEmpty
+                                ? null
+                                : const Icon(Icons.person_rounded, size: 52),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        // Name + flag — room owner: red house before
+                        // the name (Mr. Wrong, 2026-12-05), same as chat.
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (isRoomHost) ...[
+                              const Icon(
+                                Icons.home_rounded,
+                                color: Colors.red,
+                                size: 26,
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            // Room admin: blue person, same size as the
+                            // room owner's red home (Mr. Wrong, 2026-12-05).
+                            if (!isRoomHost && amRoomAdmin) ...[
+                              const Icon(
+                                Icons.person_rounded,
+                                color: Color(0xFF73CFFF),
+                                size: 26,
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            Text(
+                              name,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 26,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            if (flag.isNotEmpty) ...[
+                              const SizedBox(width: 8),
+                              Text(
+                                flag,
+                                style: const TextStyle(fontSize: 26),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        // UID + level + Member Group.
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          children: [
+                            Text(
+                              'UID:$shownId',
+                              style: const TextStyle(
+                                color: Colors.white60,
+                                fontSize: 16,
+                              ),
+                            ),
+                            if (level > 0)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF8A8A8A),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  '$level',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF3B82F6),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                roleTag.isNotEmpty ? roleTag : 'Member Group',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        const Divider(color: Colors.white24, height: 1),
+                        const SizedBox(height: 12),
+                        // Badges (medals).
+                        if (medals.isNotEmpty) ...[
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: medals
+                                .map((m) => ProfileMedalChip(medal: m))
+                                .toList(),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        // VIP box.
+                        Container(
+                          width: double.infinity,
+                          margin:
+                              const EdgeInsets.symmetric(horizontal: 24),
+                          padding:
+                              const EdgeInsets.symmetric(vertical: 14),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF3A3A3A),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(
+                                Icons.workspace_premium_rounded,
+                                color: Color(0xFFD4AF37),
+                                size: 28,
+                              ),
+                              const SizedBox(width: 12),
+                              Text(
+                                activeVipLevel > 0
+                                    ? 'VIP $activeVipLevel'
+                                    : 'Non-VIP',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        const Divider(color: Colors.white24, height: 1),
+                        // Bottom buttons: Leave the microphone | Send gifts.
+                        Row(
+                          children: [
+                            Expanded(
+                              child: InkWell(
+                                key: const Key('room-self-seat-leave'),
+                                onTap: () async {
+                                  Navigator.pop(sheetContext);
+                                  await _leaveMySeat();
+                                },
+                                child: const Padding(
+                                  padding:
+                                      EdgeInsets.symmetric(vertical: 18),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.mic_off_rounded,
+                                        color: Colors.white54,
+                                        size: 30,
+                                      ),
+                                      SizedBox(height: 6),
+                                      Text(
+                                        'Leave the microphone',
+                                        style: TextStyle(
+                                          color: Colors.white54,
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Container(
+                              width: 1,
+                              height: 56,
+                              color: Colors.white24,
+                            ),
+                            Expanded(
+                              child: InkWell(
+                                onTap: () async {
+                                  Navigator.pop(sheetContext);
+                                  await _sendGiftToSeatUser(myId);
+                                },
+                                child: const Padding(
+                                  padding:
+                                      EdgeInsets.symmetric(vertical: 18),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.card_giftcard_rounded,
+                                        color: Color(0xFFFFD76A),
+                                        size: 30,
+                                      ),
+                                      SizedBox(height: 6),
+                                      Text(
+                                        'Send gifts',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -4712,16 +5011,46 @@ class _RoomScreenState extends State<RoomScreen>
                         padding: const EdgeInsets.fromLTRB(16, 62, 16, 16),
                         child: Column(
                           children: [
-                            VipNameText(
-                              name: name,
-                              vipLevel: activeVipLevel,
-                              style: TextStyle(
-                                color: hasCardBackground
-                                    ? const Color(0xFFE8C882)
-                                    : Colors.black,
-                                fontSize: 20,
-                                fontWeight: FontWeight.w800,
-                              ),
+                            // Room owner: red house before the name
+                            // (Mr. Wrong, 2026-12-05) — same as chat.
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                if (targetIsOwner) ...<Widget>[
+                                  const Icon(
+                                    Icons.home_rounded,
+                                    color: Colors.red,
+                                    size: 22,
+                                  ),
+                                  const SizedBox(width: 6),
+                                ],
+                                // Room admin: blue person, same size as
+                                // the room owner's red home (Mr. Wrong,
+                                // 2026-12-05: blue colour ka 👤, chota
+                                // jitna bada room ka dikhta hai).
+                                if (!targetIsOwner && targetIsAdmin) ...<Widget>[
+                                  const Icon(
+                                    Icons.person_rounded,
+                                    color: Color(0xFF73CFFF),
+                                    size: 22,
+                                  ),
+                                  const SizedBox(width: 6),
+                                ],
+                                Flexible(
+                                  child: VipNameText(
+                                    name: name,
+                                    vipLevel: activeVipLevel,
+                                    style: TextStyle(
+                                      color: hasCardBackground
+                                          ? const Color(0xFFE8C882)
+                                          : Colors.black,
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 10),
                             Wrap(
@@ -4924,6 +5253,46 @@ class _RoomScreenState extends State<RoomScreen>
                                 ),
                               ),
                             ],
+                            // VIP box — same as the video profile card
+                            // (Mr. Wrong, 2026-12-05): Non-VIP / VIP level.
+                            const SizedBox(height: 14),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                color: hasCardBackground
+                                    ? Colors.white.withValues(alpha: 0.12)
+                                    : const Color(0xFFF0F0F0),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.workspace_premium_rounded,
+                                    color: hasCardBackground
+                                        ? const Color(0xFFD4AF37)
+                                        : const Color(0xFF8A8A8A),
+                                    size: 26,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    activeVipLevel > 0
+                                        ? 'VIP $activeVipLevel'
+                                        : 'Non-VIP',
+                                    style: TextStyle(
+                                      color: hasCardBackground
+                                          ? Colors.white
+                                          : Colors.black87,
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                             if (bio.isNotEmpty) ...[
                               const SizedBox(height: 12),
                               Text(
